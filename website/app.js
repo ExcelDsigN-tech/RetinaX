@@ -46,6 +46,8 @@ if (typeof document !== 'undefined') {
     initModal();
     initWallet();
     initGlobalSpinner();
+    initRecordsDemo();
+    initActivityDemo();
     initThemeToggle();
     const year = document.getElementById('copyright-year');
     if (year) year.textContent = String(new Date().getFullYear());
@@ -664,6 +666,14 @@ const SorobanRPC = {
       error: execution.error || null,
     };
     this.invocationHistory.push(record);
+    // Lets the Activity tab (transaction-history) show the call without polling.
+    if (
+      typeof document !== 'undefined' &&
+      typeof document.dispatchEvent === 'function' &&
+      typeof CustomEvent === 'function'
+    ) {
+      document.dispatchEvent(new CustomEvent('retinax:invocation', { detail: record }));
+    }
 
     return {
       ...execution,
@@ -2344,5 +2354,138 @@ if (typeof module !== 'undefined' && module.exports) {
     AccessControlClient,
     describeAccessControlError,
     initWallet,
+  });
+}
+
+/* ==========================================================================
+   Patient Records tab (#579): sample prescriptions and consent switches.
+   patient-card and examination-viewer render themselves from data attributes.
+   ========================================================================== */
+const DEMO_PRESCRIPTIONS = [
+  {
+    id: 3,
+    lens_type: 'Progressive',
+    right_eye: { sphere: '-2.50', cylinder: '-0.75', axis: '180', add: '+1.25', pd: '32' },
+    left_eye: { sphere: '-2.75', cylinder: '-0.50', axis: '175', add: '+1.25', pd: '31.5' },
+  },
+  {
+    id: 2,
+    lens_type: 'ContactLens',
+    right_eye: { sphere: '-2.25', cylinder: '-0.50', axis: '180' },
+    left_eye: { sphere: '-2.50', cylinder: '-0.50', axis: '170' },
+  },
+  {
+    id: 1,
+    lens_type: 'Glasses',
+    right_eye: { sphere: '-2.00', cylinder: '-0.50', axis: '180', pd: '32' },
+    left_eye: { sphere: '-2.25', cylinder: '-0.25', axis: '175', pd: '31.5' },
+  },
+];
+
+function demoT(key, fallback, vars) {
+  const i18n = typeof window !== 'undefined' ? window.RetinaXI18n : undefined;
+  const text = i18n && typeof i18n.t === 'function' ? i18n.t(key, vars, fallback) : fallback;
+  return String(text).replace(/\{(\w+)\}/g, (match, name) =>
+    vars && Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : match
+  );
+}
+
+function initRecordsDemo() {
+  const mount = document.getElementById('demo-prescriptions');
+  if (mount && typeof window.PrescriptionList === 'function') {
+    new window.PrescriptionList(mount, { prescriptions: DEMO_PRESCRIPTIONS });
+  }
+
+  // The switches only change this sample; nothing is sent to a contract.
+  const status = document.getElementById('demo-consent-status');
+  const panel = document.getElementById('panel-records');
+  if (!status || !panel) return;
+  panel.addEventListener('permission-change', (event) => {
+    const toggle = event.target;
+    const label = toggle.getAttribute('label') || event.detail.permission;
+    status.textContent = event.detail.granted
+      ? demoT('demo.consentGranted', 'Granted: {permission}', { permission: label })
+      : demoT('demo.consentRevoked', 'Revoked: {permission}', { permission: label });
+  });
+}
+
+/* ==========================================================================
+   Activity tab (#579): the visitor's own SorobanRPC calls and a sample audit trail.
+   ========================================================================== */
+function demoAuditEntries(now) {
+  const day = 86400;
+  return [
+    {
+      sequence: 6,
+      timestamp: now - 600,
+      actor: 'GDEMO7PATIENT',
+      action: 'grant_access',
+      target: 'GDEMO4CLINIC',
+      result: 'ok',
+    },
+    {
+      sequence: 5,
+      timestamp: now - 3600,
+      actor: 'GDEMO4CLINIC',
+      action: 'add_record',
+      target: 'record:118',
+      result: 'ok',
+    },
+    {
+      sequence: 4,
+      timestamp: now - day,
+      actor: 'GDEMO4CLINIC',
+      action: 'get_record',
+      target: 'record:117',
+      result: 'ok',
+    },
+    {
+      sequence: 3,
+      timestamp: now - 2 * day,
+      actor: 'GDEMO9UNKNOWN',
+      action: 'get_record',
+      target: 'record:117',
+      result: 'denied',
+    },
+    {
+      sequence: 2,
+      timestamp: now - 3 * day,
+      actor: 'GDEMO7PATIENT',
+      action: 'revoke_access',
+      target: 'GDEMO2LAB',
+      result: 'ok',
+    },
+    {
+      sequence: 1,
+      timestamp: now - 7 * day,
+      actor: 'GDEMO7PATIENT',
+      action: 'register_user',
+      target: 'GDEMO7PATIENT',
+      result: 'ok',
+    },
+  ];
+}
+
+function initActivityDemo() {
+  const audit = document.getElementById('demo-audit-log');
+  if (audit) audit.entries = demoAuditEntries(Math.floor(Date.now() / 1000));
+
+  const history = document.getElementById('demo-transaction-history');
+  const empty = document.getElementById('demo-activity-empty');
+  if (!history || !empty) return;
+
+  const render = () => {
+    const entries = SorobanRPC.getHistory();
+    history.entries = entries;
+    history.hidden = entries.length === 0;
+    empty.hidden = entries.length > 0;
+  };
+  render();
+  document.addEventListener('retinax:invocation', render);
+
+  // The empty state's button opens the first module, where a call can be run.
+  empty.addEventListener('empty-state-action', () => {
+    const first = document.getElementById('tab-rbac');
+    if (first) first.click();
   });
 }

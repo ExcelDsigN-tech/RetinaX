@@ -233,6 +233,8 @@
           <button class="demo-tab-btn" id="tab-ai" data-tab="ai" role="tab" aria-selected="false" aria-controls="panel-ai" aria-label="AI Oracle Rotation Module">🤖 3. AI Oracle Rotation</button>
           <button class="demo-tab-btn" id="tab-fhir" data-tab="fhir" role="tab" aria-selected="false" aria-controls="panel-fhir" aria-label="FHIR v4 Converter Module">🏥 4. FHIR v4 Converter</button>
           <button class="demo-tab-btn" id="tab-fetch" data-tab="fetch" role="tab" aria-selected="false" aria-controls="panel-fetch" aria-label="Data Fetching Module">📊 5. Data Fetching</button>
+          <button class="demo-tab-btn" id="tab-records" data-tab="records" role="tab" aria-selected="false" aria-controls="panel-records" aria-label="Patient Records Module" data-i18n="demo.tabRecords" data-i18n-aria-label="demo.tabRecordsAria">🩺 6. Patient Records</button>
+          <button class="demo-tab-btn" id="tab-activity" data-tab="activity" role="tab" aria-selected="false" aria-controls="panel-activity" aria-label="Contract Activity Module" data-i18n="demo.tabActivity" data-i18n-aria-label="demo.tabActivityAria">🧾 7. Activity</button>
         </div>
 
         <div class="demo-body">
@@ -445,6 +447,56 @@ get_role(user: G...)</pre>
   ]
 }</pre>
               </div>
+            </div>
+          </div>
+          <!-- Panel 6: Patient Records (#579) — sample data, rendered by components/ -->
+          <div class="demo-tab-panel records-panel" id="panel-records" role="tabpanel" aria-labelledby="tab-records" tabindex="0">
+            <div class="records-panel__column">
+              <h3 data-i18n="demo.recordsTitle">Patient Records</h3>
+              <p class="records-panel__desc" data-i18n="demo.recordsDesc">Sample data showing how a record looks to a provider the patient has granted access to.</p>
+              <div id="demo-patient-card" data-patient-card
+                data-patient-id="GDEMO7PATIENT"
+                data-patient-name="Demo Patient"
+                data-age="42"
+                data-gender="F"
+                data-last-visit="2026-11-02"
+                data-conditions='["Myopia", "Astigmatism"]'
+                data-prescriptions='[{"type":"OD","sphere":"-2.50","cylinder":"-0.75","axis":"180"},{"type":"OS","sphere":"-2.75","cylinder":"-0.50","axis":"175"}]'
+                data-recent-exams="3"
+                data-care-provider="RetinaX Demo Clinic"
+                data-access-level="Read"></div>
+
+              <fieldset class="records-panel__consent">
+                <legend data-i18n="demo.consentTitle">Patient consent</legend>
+                <permissions-toggle permission="read_records" label="Read records" data-i18n-label="demo.consentRead" checked></permissions-toggle>
+                <permissions-toggle permission="write_records" label="Add records" data-i18n-label="demo.consentWrite"></permissions-toggle>
+                <permissions-toggle permission="share_records" label="Share with other providers" data-i18n-label="demo.consentShare"></permissions-toggle>
+                <p id="demo-consent-status" class="records-panel__status" aria-live="polite"></p>
+              </fieldset>
+            </div>
+
+            <div class="records-panel__column">
+              <examination-viewer id="demo-examination" data-exam='{"visual_acuity":{"uncorrected":{"left_eye":"20/60","right_eye":"20/50"},"corrected":{"left_eye":"20/20","right_eye":"20/20"}},"iop":{"left_eye":16,"right_eye":22,"method":"Goldmann"},"slit_lamp":{"cornea":"Clear","anterior_chamber":"Deep and quiet","iris":"Normal","lens":"Clear"}}'></examination-viewer>
+              <div id="demo-prescriptions" data-page-size="2"></div>
+            </div>
+          </div>
+
+          <!-- Panel 7: Activity (#579) — the visitor's own calls, plus a sample audit trail -->
+          <div class="demo-tab-panel demo-tab-panel--stack" id="panel-activity" role="tabpanel" aria-labelledby="tab-activity" tabindex="0">
+            <div>
+              <h3 data-i18n="demo.activityTitle">Your Contract Calls</h3>
+              <p class="records-panel__desc" data-i18n="demo.activityDesc">Every call you run in the other tabs is listed here.</p>
+              <empty-state id="demo-activity-empty"
+                heading="No contract calls yet"
+                message="Run a module in another tab and its call appears here."
+                action-label="Open Access Control"
+                data-i18n-attr="heading:demo.activityEmptyHeading,message:demo.activityEmptyMessage,action-label:demo.activityEmptyAction"></empty-state>
+              <transaction-history id="demo-transaction-history" hidden></transaction-history>
+            </div>
+            <div>
+              <h3 data-i18n="demo.auditTitle">Audit Trail</h3>
+              <p class="records-panel__desc" data-i18n="demo.auditDesc">Sample entries in the audit contract's format.</p>
+              <audit-log-table id="demo-audit-log"></audit-log-table>
             </div>
           </div>
         </div>
@@ -686,6 +738,15 @@ get_role(user: G...)</pre>
   <script src="components/accordion.js"></script>
   <script src="components/appointment-scheduling.js"></script>
   <script src="components/provider-directory.js"></script>
+
+  <!-- Patient Records and Activity demo tabs (#579) -->
+  <script src="components/empty-state.js"></script>
+  <script src="components/patient-card.js"></script>
+  <script src="components/examination-viewer.js"></script>
+  <script src="components/prescription-list.js"></script>
+  <script src="components/permissions-toggle.js"></script>
+  <script src="components/audit-log-table.js"></script>
+  <script src="components/transaction-history.js"></script>
 
   <!-- Connect Wallet Button Component -->
   <script src="components/connect-wallet.js"></script>
