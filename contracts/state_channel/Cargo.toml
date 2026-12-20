@@ -27,3 +27,9 @@ vision_records = { path = "../vision_records" }
 
 [features]
 testutils = ["soroban-sdk/testutils"]
+
+# `autotests = false` means integration tests in `tests/` are not
+# auto-discovered; each needs an explicit target (#582).
+[[test]]
+name = "state_channel_test"
+path = "tests/state_channel_test.rs"
