@@ -19,6 +19,10 @@
 * **vision_records:** add `get_emergency_access_report` so patients can list every emergency access to their data ([#448](https://github.com/RetinaX-Org/RetinaX/issues/448))
 * **identity:** add a verifiable credential revocation registry (`revoke`, `is_revoked`) that does not expose holders ([#450](https://github.com/RetinaX-Org/RetinaX/issues/450))
 * **metering:** add bounded per-tenant usage history with FIFO eviction, paginated queries, and configurable cap ([#532](https://github.com/RetinaX-Org/RetinaX/issues/532))
+* **website:** serve the hero, logo, ZK-privacy and AI-oracle imagery as sized WebP variants through `<picture>` and `image-set()`, keeping the JPEGs only as fallbacks, which brings first-load image weight under 300 KB ([#633](https://github.com/RetinaX-Org/RetinaX/issues/633))
+* **website, ci:** add a Lighthouse CI budget job for changes under `website/`, configured in `website/lighthouserc.json` (performance ≥ 0.8, accessibility ≥ 0.9) ([#634](https://github.com/RetinaX-Org/RetinaX/issues/634))
+* **website:** pin AOS to 3.0.0-beta.6 and add `integrity`/`crossorigin` to every external script and stylesheet; `website/security-assets.test.js` fails when an external tag lacks them ([#635](https://github.com/RetinaX-Org/RetinaX/issues/635))
+* **website:** split the page JavaScript into `app.js` (bootstrap, contract routing, theme) plus `app.wallet.js` and `app.simulators.js`, loaded as plain scripts with no build step while `require('./app.js')` keeps returning the merged globals for tests ([#636](https://github.com/RetinaX-Org/RetinaX/issues/636))
 * **offchain-server:** test that every error response uses a consistent JSON shape ([#528](https://github.com/RetinaX-Org/RetinaX/issues/528))
 * **vision_records:** `set_metering_contract` / `get_metering_contract` and `MeteringHook::record` report record reads and writes to the metering contract, best-effort and skipped when none is set ([#569](https://github.com/RetinaX-Org/RetinaX/issues/569))
 

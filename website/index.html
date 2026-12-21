@@ -12,9 +12,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,400&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   
   <!-- Animation Libraries (AOS + GSAP) -->
-  <link rel="stylesheet" href="https://unpkg.com/aos@next/dist/aos.css" />
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/aos@3.0.0-beta.6/dist/aos.css" integrity="sha384-6oNXtl81GMcKAnWPPXinWlPskKUQ0NGG1/XeyMfC5RgCJKPc03w0rHVt1jyoJLf0" crossorigin="anonymous" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" integrity="sha384-g4NTh/Iv5PPU4xPyhEWqPcwtNXOvdaDI8LLnyYfyNZOjKJeYQyjzQ9X5275eBjpt" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" integrity="sha384-Z3REaz79l2IaAZqJsSABtTbhjgOUYyV3p90XNnAPCSHg3EMTz1fouunq9WZRtj3d" crossorigin="anonymous"></script>
   
   <!-- Favicon -->
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
@@ -37,7 +37,10 @@
   <header class="navbar" role="banner">
     <div class="container nav-container">
       <a href="#" class="brand-logo" aria-label="RetinaX Protocol Home" data-i18n-aria-label="nav.brandAria">
-        <img src="assets/logo.jpg" alt="RetinaX Logo" class="logo-img">
+        <picture>
+          <source srcset="assets/logo-128.webp 128w, assets/logo-256.webp 256w" sizes="38px" type="image/webp">
+          <img src="assets/logo.jpg" alt="RetinaX Logo" class="logo-img" width="38" height="38" decoding="async">
+        </picture>
         <span class="brand-text">RetinaX</span>
         <span class="brand-badge" aria-label="Protocol Version Soroban v23" data-i18n-aria-label="nav.brandBadgeAria">Soroban v23</span>
       </a>
@@ -113,7 +116,10 @@
 
         <!-- Embedded Contextual Image 1: Clinical Eye Scanner -->
         <div class="hero-image-wrapper rx-fade-in" data-aos="fade-left" data-aos-duration="1000">
-          <img src="assets/hero.jpg" alt="Optometrist using digital eye examination scanner" class="hero-img">
+          <picture>
+            <source srcset="assets/hero-640.webp 640w, assets/hero-960.webp 960w" sizes="(max-width: 980px) 100vw, 45vw" type="image/webp">
+            <img src="assets/hero.jpg" alt="Optometrist using digital eye examination scanner" class="hero-img" width="1376" height="768" fetchpriority="high" decoding="async">
+          </picture>
           <div class="image-caption-badge">
             <span data-i18n="hero.imageCaption">🏥 Clinical Practice Verification</span>
             <span>•</span>
@@ -150,7 +156,10 @@
       <div class="feature-grid">
         <!-- Embedded Contextual Image 2: ZK Privacy Dashboard -->
         <div class="segment-img-card" data-aos="fade-right">
-          <img src="assets/privacy.jpg" alt="Zero knowledge medical privacy dashboard" class="segment-img" data-i18n-alt="privacy.imageAlt">
+          <picture>
+            <source srcset="assets/privacy-640.webp 640w, assets/privacy-960.webp 960w" sizes="(max-width: 980px) 100vw, 45vw" type="image/webp">
+            <img src="assets/privacy.jpg" alt="Zero knowledge medical privacy dashboard" class="segment-img" data-i18n-alt="privacy.imageAlt" loading="lazy" decoding="async">
+          </picture>
         </div>
 
         <div class="feature-content" data-aos="fade-left">
@@ -212,7 +221,10 @@
 
         <!-- Embedded Contextual Image 3: AI Retinal Diagnostic Suite -->
         <div class="segment-img-card" data-aos="fade-left">
-          <img src="assets/ai_oracle.jpg" alt="AI diagnostic retinal scan dashboard" class="segment-img" data-i18n-alt="aiOracle.imageAlt">
+          <picture>
+            <source srcset="assets/ai_oracle-640.webp 640w, assets/ai_oracle-960.webp 960w" sizes="(max-width: 980px) 100vw, 45vw" type="image/webp">
+            <img src="assets/ai_oracle.jpg" alt="AI diagnostic retinal scan dashboard" class="segment-img" data-i18n-alt="aiOracle.imageAlt" loading="lazy" decoding="async">
+          </picture>
         </div>
       </div>
     </div>
@@ -668,7 +680,7 @@ get_role(user: G...)</pre>
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
   <!-- AOS Animation Initialization & Application JS -->
-  <script src="https://unpkg.com/aos@next/dist/aos.js"></script>
+  <script src="https://unpkg.com/aos@3.0.0-beta.6/dist/aos.js" integrity="sha384-ZGo5k5ISlEzWLoXyt+lnvKt9j03Z7GkxXh14zLqVy098XJhcdKHjL8pQYVMI8WiH" crossorigin="anonymous"></script>
   <!-- utils.js exposes window.RetinaXUtils for date formatting (used by RepoAvatar + app.js) -->
   <script src="utils.js"></script>
 
@@ -697,5 +709,7 @@ get_role(user: G...)</pre>
   <script src="components/error-feedback.js"></script>
 
   <script src="app.js"></script>
+  <script src="app.wallet.js"></script>
+  <script src="app.simulators.js"></script>
 </body>
 </html>
