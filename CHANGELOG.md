@@ -2,6 +2,10 @@
 
 ### Features
 
+* **ci:** reproducible WASM release builds inside a digest-pinned `rust:1.85.1-bookworm` container targeting `wasm32v1-none`, publishing `dist/*.wasm`, `SHA256SUMS.txt`, and `BUILD_INFO.txt` on every `v*.*.*` release with on-chain hash comparison docs ([#652](https://github.com/RetinaX-Org/RetinaX/issues/652)).
+* **zk_voting:** support multiple concurrent ballots per contract deployment by keying state and nullifiers by `BallotId`, adding `[open_time, close_time)` voting windows and `create_ballot` / per-ballot entry points while keeping legacy single-ballot calls on ID `0` ([#607](https://github.com/RetinaX-Org/RetinaX/issues/607)).
+* **state_channel:** give `open_multi_hop` channels hash time-locked updates (`lock_htlc`, `settle_two_hop`, `refund_htlc`, `get_htlc`, `get_channel`, `get_locked_amount`) with atomic two-hop settlement, strict `out_timelock < in_timelock` ordering, fee-margin support, and locked-liquidity protection in `cooperative_close` ([#605](https://github.com/RetinaX-Org/RetinaX/issues/605)).
+* **fhir, vision_records:** map every `AppointmentStatus` to HL7 FHIR R4 (`to_fhir_r4_status` / `from_fhir_r4_status`, documenting lossy mappings), add `Appointment::validate_participants_and_time`, and validate FHIR R4 `Appointment` resources (`app-1`–`app-4`, participant bounds, time/duration checks, coded-only fields) via `fhir::validate_appointment` ([#610](https://github.com/RetinaX-Org/RetinaX/issues/610)).
 * **docs:** `docs/roadmap.md` is the single list of plans, grouped as now, next and later; the scattered "Future Enhancements" lists and the website's Roadmap link point to it ([#656](https://github.com/RetinaX-Org/RetinaX/issues/656)).
 * **tooling:** `scripts/sandbox.sh` goes from a clean checkout to a readable record in one command: it starts a local network, deploys the core stack, creates fictional demo providers, patients and records, and reads one back. `scripts/deploy.sh` now uses the `stellar` CLI when installed (`RETINAX_CLI`) and the identity in `RETINAX_SOURCE`, and builds only the stack contracts ([#644](https://github.com/RetinaX-Org/RetinaX/issues/644)).
 * **tooling:** `docs/error-codes.md` is generated from every `#[contracterror]` enum by `scripts/error_codes.py`. `decode <contract> <code>` explains an `Error(Contract, #N)`, and CI fails when the file is out of date or an enum reuses a code ([#645](https://github.com/RetinaX-Org/RetinaX/issues/645)).
@@ -31,6 +35,10 @@
 * **vision_records:** add `get_emergency_access_report` so patients can list every emergency access to their data ([#448](https://github.com/RetinaX-Org/RetinaX/issues/448))
 * **identity:** add a verifiable credential revocation registry (`revoke`, `is_revoked`) that does not expose holders ([#450](https://github.com/RetinaX-Org/RetinaX/issues/450))
 * **metering:** add bounded per-tenant usage history with FIFO eviction, paginated queries, and configurable cap ([#532](https://github.com/RetinaX-Org/RetinaX/issues/532))
+* **website:** serve the hero, logo, ZK-privacy and AI-oracle imagery as sized WebP variants through `<picture>` and `image-set()`, keeping the JPEGs only as fallbacks, which brings first-load image weight under 300 KB ([#633](https://github.com/RetinaX-Org/RetinaX/issues/633))
+* **website, ci:** add a Lighthouse CI budget job for changes under `website/`, configured in `website/lighthouserc.json` (performance ≥ 0.8, accessibility ≥ 0.9) ([#634](https://github.com/RetinaX-Org/RetinaX/issues/634))
+* **website:** pin AOS to 3.0.0-beta.6 and add `integrity`/`crossorigin` to every external script and stylesheet; `website/security-assets.test.js` fails when an external tag lacks them ([#635](https://github.com/RetinaX-Org/RetinaX/issues/635))
+* **website:** split the page JavaScript into `app.js` (bootstrap, contract routing, theme) plus `app.wallet.js` and `app.simulators.js`, loaded as plain scripts with no build step while `require('./app.js')` keeps returning the merged globals for tests ([#636](https://github.com/RetinaX-Org/RetinaX/issues/636))
 * **offchain-server:** test that every error response uses a consistent JSON shape ([#528](https://github.com/RetinaX-Org/RetinaX/issues/528))
 * **vision_records:** `set_metering_contract` / `get_metering_contract` and `MeteringHook::record` report record reads and writes to the metering contract, best-effort and skipped when none is set ([#569](https://github.com/RetinaX-Org/RetinaX/issues/569))
 
@@ -151,6 +159,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+
+- **Website**: Added a patient dashboard section assembling existing profile, prescription, access grant, and audit-log components with connected-wallet, loading, empty, and error states using testnet configuration hooks ([#629](https://github.com/RetinaX-Org/RetinaX/issues/629)).
+- **Website**: Added one-click revoke controls for active access grants, showing expiry, pending/success/failure feedback, and removing revoked grants from the list ([#630](https://github.com/RetinaX-Org/RetinaX/issues/630)).
+- **Website**: Added an insurance claims viewer component listing claim status and amount, with loading/error/empty states, tests, and i18n strings ([#631](https://github.com/RetinaX-Org/RetinaX/issues/631)).
+- **Website**: Added a component gallery page (`website/component-gallery.html`) showcasing website components with theme/language controls, and documented it in the website dev guide ([#632](https://github.com/RetinaX-Org/RetinaX/issues/632)).
+
 - **vision_records:** expose authenticated `grant_emergency_access`, `revoke_emergency_access`, and `expire_emergency_accesses` client entry points, validate emergency attestations and durations with the dedicated validation helpers, and add the patient-authorized `get_emergency_access_report` with full per-patient history and audit trails ([#566](https://github.com/RetinaX-Org/RetinaX/issues/566))
 - Initial project scaffolding
 - Vision records smart contract with basic functionality

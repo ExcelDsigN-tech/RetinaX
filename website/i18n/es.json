@@ -36,7 +36,9 @@
     "connectWallet": "Conectar billetera",
     "connectWalletAria": "Conectar billetera de Stellar",
     "githubOrg": "Organización GitHub",
-    "githubAria": "Ver RetinaX en GitHub (se abre en una pestaña nueva)"
+    "githubAria": "Ver RetinaX en GitHub (se abre en una pestaña nueva)",
+    "dashboard": "Panel",
+    "claims": "Reclamaciones"
   },
   "hero": {
     "tagHealthcare": "Infraestructura sanitaria",
@@ -530,5 +532,19 @@
     "permissions": {
       "default": "Permiso"
     }
+  "dashboard": {
+    "title": "Tu panel de salud",
+    "walletDisconnected": "Billetera no conectada. Conecta tu billetera Stellar para ver tus datos. Mostrando datos de prueba de testnet.",
+    "profile": "Perfil",
+    "prescriptions": "Recetas",
+    "grants": "Accesos concedidos",
+    "grantsDesc": "Permisos activos que has concedido. Revocar requiere una firma de billetera y elimina el acceso al confirmarse.",
+    "audit": "Registro de auditoría",
+    "auditDesc": "Actividad reciente en cadena de tu cuenta."
+  },
+  "claims": {
+    "title": "Reclamaciones de seguro",
+    "desc": "Seguimiento de reclamaciones de visión, su estado e importes.",
+    "demoNote": "Datos de demostración. Conecta una billetera en testnet para cargar reclamaciones cuando haya datos del contrato."
   }
 }
