@@ -28,6 +28,12 @@
 @import url('./components/i18n.css');
 @import url('./components/appointment-scheduling.css');
 @import url('./components/provider-directory.css');
+@import url('./components/examination-viewer.css');
+@import url('./components/prescription-list.css');
+@import url('./components/permissions-toggle.css');
+@import url('./components/audit-log-table.css');
+@import url('./components/transaction-history.css');
+@import url('./components/empty-state.css');
    RetinaX — Clinical Medical Design System (HERO BACKGROUND WITH DARK OVERLAY)
    Theme: Serene Clinical White, Slate Navy & Medical Teal
    Typography: Fraunces Editorial Serif + Plus Jakarta Sans UI
