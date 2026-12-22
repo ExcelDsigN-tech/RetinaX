@@ -9,8 +9,8 @@ pub mod types;
 pub mod validation;
 pub use types::FhirError;
 use types::{
-    AllergyIntolerance, DiagnosticReport, Gender, MedicationRequest, MinimalPatient, Observation,
-    ObservationStatus, Patient,
+    AllergyIntolerance, Appointment, DiagnosticReport, Gender, MedicationRequest, MinimalPatient,
+    Observation, ObservationStatus, Patient,
 };
 
 use common::migration::{self, FieldTransform, Migration};
@@ -336,6 +336,13 @@ impl FhirContract {
         allergy: AllergyIntolerance,
     ) -> Result<(), FhirError> {
         validation::validate_allergy_intolerance_r4(&allergy)
+    }
+
+    /// Validates an [`Appointment`] against FHIR R4 invariants (`app-1`,
+    /// `app-2`, `app-3`, `app-4`), participant bounds, time ordering, and
+    /// opaque-id/coded-only rules.
+    pub fn validate_appointment(_env: Env, appointment: Appointment) -> Result<(), FhirError> {
+        validation::validate_appointment_r4(&appointment)
     }
 }
 

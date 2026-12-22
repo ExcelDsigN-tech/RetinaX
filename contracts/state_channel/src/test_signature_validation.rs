@@ -323,3 +323,128 @@ fn test_rebalance_requires_both_signatures_and_cannot_be_replayed() {
     // The same signatures are stale now: the channel expects nonce 2.
     assert!(s.client.try_rebalance(&s.channel_id, &2_000, &rp, &rv).is_err());
 }
+
+// ── Multi-hop HTLC atomic settlement (issue #605) ────────────────────────────
+
+#[test]
+fn test_two_hop_htlc_settles_atomically() {
+    use soroban_sdk::testutils::Ledger;
+    use soroban_sdk::Bytes;
+
+    let env = Env::default();
+    env.mock_all_auths();
+    env.ledger().set_timestamp(1_000);
+
+    let admin = Address::generate(&env);
+    let vision_records = env.register(SignatureTestVisionRecords, ());
+    let contract_id = env.register(StateChannelContract, ());
+    let client = StateChannelContractClient::new(&env, &contract_id);
+    client.initialize(&admin, &vision_records);
+
+    let patient = Address::generate(&env);
+    let intermediary = Address::generate(&env);
+    let provider = Address::generate(&env);
+
+    let p_key = Party::new(1).public(&env);
+    let i_key = Party::new(2).public(&env);
+    let v_key = Party::new(3).public(&env);
+
+    // Hop 1: patient -> intermediary, Hop 2: intermediary -> provider.
+    let hop1 = client.open_multi_hop(&patient, &intermediary, &intermediary, &1_000, &p_key, &i_key);
+    let hop2 = client.open_multi_hop(&intermediary, &provider, &intermediary, &1_000, &i_key, &v_key);
+
+    let preimage = Bytes::from_slice(&env, b"retinax-htlc-secret-preimage");
+    let hash_lock: BytesN<32> = env.crypto().sha256(&preimage).into();
+
+    // Hop 1 timelock (2_000) > Hop 2 timelock (1_500) protects the intermediary.
+    client.lock_htlc(&hop1, &300, &hash_lock, &2_000);
+    client.lock_htlc(&hop2, &290, &hash_lock, &1_500);
+    assert_eq!(client.get_locked_amount(&hop1), 300);
+    assert_eq!(client.get_locked_amount(&hop2), 290);
+
+    // Wrong preimage must fail without settling either hop.
+    let bad_preimage = Bytes::from_slice(&env, b"wrong-secret");
+    assert_eq!(
+        client.try_settle_two_hop(&hop1, &hop2, &hash_lock, &bad_preimage),
+        Err(Ok(CommonError::InvalidSignature))
+    );
+    assert_eq!(client.get_channel(&hop1).unwrap().balance, 0);
+    assert_eq!(client.get_channel(&hop2).unwrap().balance, 0);
+
+    // Valid preimage settles both hops atomically.
+    client.settle_two_hop(&hop1, &hop2, &hash_lock, &preimage);
+    assert_eq!(client.get_channel(&hop1).unwrap().balance, 300);
+    assert_eq!(client.get_channel(&hop2).unwrap().balance, 290);
+    assert_eq!(client.get_channel(&hop1).unwrap().nonce, 1);
+    assert_eq!(client.get_channel(&hop2).unwrap().nonce, 1);
+    assert_eq!(client.get_locked_amount(&hop1), 0);
+    assert_eq!(client.get_locked_amount(&hop2), 0);
+    assert_eq!(
+        client.get_htlc(&hop1, &hash_lock).unwrap().status,
+        channel::HtlcStatus::Claimed
+    );
+    assert_eq!(
+        client.get_htlc(&hop2, &hash_lock).unwrap().status,
+        channel::HtlcStatus::Claimed
+    );
+
+    // Replaying settlement fails.
+    assert_eq!(
+        client.try_settle_two_hop(&hop1, &hop2, &hash_lock, &preimage),
+        Err(Ok(CommonError::AlreadySettled))
+    );
+}
+
+#[test]
+fn test_two_hop_htlc_rejects_unsafe_timelock_and_refunds_after_expiry() {
+    use soroban_sdk::testutils::Ledger;
+    use soroban_sdk::Bytes;
+
+    let env = Env::default();
+    env.mock_all_auths();
+    env.ledger().set_timestamp(1_000);
+
+    let admin = Address::generate(&env);
+    let vision_records = env.register(SignatureTestVisionRecords, ());
+    let contract_id = env.register(StateChannelContract, ());
+    let client = StateChannelContractClient::new(&env, &contract_id);
+    client.initialize(&admin, &vision_records);
+
+    let patient = Address::generate(&env);
+    let intermediary = Address::generate(&env);
+    let provider = Address::generate(&env);
+    let p_key = Party::new(4).public(&env);
+    let i_key = Party::new(5).public(&env);
+    let v_key = Party::new(6).public(&env);
+
+    let hop1 = client.open_multi_hop(&patient, &intermediary, &intermediary, &500, &p_key, &i_key);
+    let hop2 = client.open_multi_hop(&intermediary, &provider, &intermediary, &500, &i_key, &v_key);
+
+    let preimage = Bytes::from_slice(&env, b"expiry-secret");
+    let hash_lock: BytesN<32> = env.crypto().sha256(&preimage).into();
+
+    // Unsafe timelock ordering (in_timelock <= out_timelock) must be rejected.
+    client.lock_htlc(&hop1, &200, &hash_lock, &1_500);
+    client.lock_htlc(&hop2, &200, &hash_lock, &1_500);
+    assert_eq!(
+        client.try_settle_two_hop(&hop1, &hop2, &hash_lock, &preimage),
+        Err(Ok(CommonError::InvalidInput))
+    );
+
+    // Refund before expiry fails.
+    assert_eq!(
+        client.try_refund_htlc(&hop1, &hash_lock),
+        Err(Ok(CommonError::ChallengePeriodActive))
+    );
+
+    // Refund after expiry releases locked liquidity.
+    env.ledger().set_timestamp(1_500);
+    client.refund_htlc(&hop1, &hash_lock);
+    client.refund_htlc(&hop2, &hash_lock);
+    assert_eq!(client.get_locked_amount(&hop1), 0);
+    assert_eq!(client.get_locked_amount(&hop2), 0);
+    assert_eq!(
+        client.get_htlc(&hop1, &hash_lock).unwrap().status,
+        channel::HtlcStatus::Refunded
+    );
+}
