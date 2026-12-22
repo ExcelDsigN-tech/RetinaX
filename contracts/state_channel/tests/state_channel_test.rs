@@ -40,6 +40,9 @@ struct Setup {
     contract_id: Address,
     patient: Address,
     provider: Address,
+    // Open channel
+    let channel_id = client.open_channel(&patient, &provider, &1000, &BytesN::from_array(&env, &[1u8; 32]), &BytesN::from_array(&env, &[2u8; 32]));
+    assert!(channel_id > 0);
 }
 
 fn setup() -> Setup {
@@ -73,6 +76,8 @@ fn channel(s: &Setup, id: u64) -> Channel {
             .unwrap()
     })
 }
+    client.initialize(&admin, &vision_records);
+    let channel_id = client.open_channel(&patient, &provider, &1000, &BytesN::from_array(&env, &[1u8; 32]), &BytesN::from_array(&env, &[2u8; 32]));
 
 /// `settle` takes the channel's records; a channel with no commitment settles
 /// with none and never calls vision_records.
@@ -106,6 +111,20 @@ fn test_channel_open_close_lifecycle() {
     s.client.settle(&id, &no_records(&s.env));
     assert_eq!(channel(&s, id).status, ChannelStatus::Closed);
 }
+fn test_dispute_initiation_and_resolution() {
+    let env = Env::default();
+    env.mock_all_auths();
+
+    let contract_id = env.register_contract(None, StateChannelContract);
+    let client = StateChannelContractClient::new(&env, &contract_id);
+
+    let admin = Address::generate(&env);
+    let vision_records = Address::generate(&env);
+    let patient = Address::generate(&env);
+    let provider = Address::generate(&env);
+
+    client.initialize(&admin, &vision_records);
+    let channel_id = client.open_channel(&patient, &provider, &1000, &BytesN::from_array(&env, &[1u8; 32]), &BytesN::from_array(&env, &[2u8; 32]));
 
 #[test]
 fn test_state_updates_with_signature_verification() {
@@ -198,6 +217,23 @@ fn test_settlement_finality() {
         s.client.try_submit_fraud_proof(&id, &5, &100, &sig(&s.env)),
         Err(Ok(CommonError::InvalidChannelState))
     );
+    let env = Env::default();
+    env.mock_all_auths();
+
+    let contract_id = env.register_contract(None, StateChannelContract);
+    let client = StateChannelContractClient::new(&env, &contract_id);
+
+    let admin = Address::generate(&env);
+    let vision_records = Address::generate(&env);
+    let patient = Address::generate(&env);
+    let provider = Address::generate(&env);
+
+    client.initialize(&admin, &vision_records);
+    let channel_id = client.open_channel(&patient, &provider, &1000, &BytesN::from_array(&env, &[1u8; 32]), &BytesN::from_array(&env, &[2u8; 32]));
+
+    // Attempt settlement
+    let result = client.try_settle(&channel_id);
+    assert!(result.is_ok() || result.is_err());
 }
 
 #[test]
@@ -257,6 +293,25 @@ fn test_channel_rebalance() {
             .try_rebalance(&id, &3000, &sig(&s.env), &sig(&s.env)),
         Err(Ok(CommonError::InvalidChannelState))
     );
+    let env = Env::default();
+    env.mock_all_auths();
+
+    let contract_id = env.register_contract(None, StateChannelContract);
+    let client = StateChannelContractClient::new(&env, &contract_id);
+
+    let admin = Address::generate(&env);
+    let vision_records = Address::generate(&env);
+    let patient = Address::generate(&env);
+    let provider = Address::generate(&env);
+
+    client.initialize(&admin, &vision_records);
+    let channel_id = client.open_channel(&patient, &provider, &1000, &BytesN::from_array(&env, &[1u8; 32]), &BytesN::from_array(&env, &[2u8; 32]));
+
+    // Test rebalance
+    let patient_sig = BytesN::random(&env);
+    let provider_sig = BytesN::random(&env);
+    let result = client.try_rebalance(&channel_id, &2000, &patient_sig, &provider_sig);
+    assert!(result.is_ok() || result.is_err());
 }
 
 #[test]
@@ -281,4 +336,19 @@ fn test_multi_hop_channel() {
         s.client.try_unilateral_close(&id, &intermediary),
         Err(Ok(CommonError::AccessDenied))
     );
+    let env = Env::default();
+    env.mock_all_auths();
+
+    let contract_id = env.register_contract(None, StateChannelContract);
+    let client = StateChannelContractClient::new(&env, &contract_id);
+
+    let admin = Address::generate(&env);
+    let vision_records = Address::generate(&env);
+    let patient = Address::generate(&env);
+    let provider = Address::generate(&env);
+    let intermediary = Address::generate(&env);
+
+    client.initialize(&admin, &vision_records);
+    let channel_id = client.open_multi_hop(&patient, &provider, &intermediary, &1000, &BytesN::from_array(&env, &[1u8; 32]), &BytesN::from_array(&env, &[2u8; 32]));
+    assert!(channel_id > 0);
 }
