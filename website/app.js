@@ -340,6 +340,8 @@ const DEFAULT_CONTRACT_REGISTRY = {
 /**
  * ContractRegistry: Registry of micro-contract addresses
  */
+if (typeof window !== 'undefined') window.DEFAULT_CONTRACT_REGISTRY = DEFAULT_CONTRACT_REGISTRY;
+
 const ContractRegistry = {
   _contracts: new Map(Object.entries(DEFAULT_CONTRACT_REGISTRY)),
 
@@ -721,6 +723,9 @@ async function invokeContractAction(action, args = {}) {
   });
 }
 
+const _root = typeof window !== 'undefined' ? window : typeof globalThis !== 'undefined' ? globalThis : {};
+_root.RetinaXContractActions = CONTRACT_ACTIONS;
+_root.invokeRetinaXContractAction = invokeContractAction;
 if (typeof window !== 'undefined') {
   window.RetinaXContractActions = CONTRACT_ACTIONS;
   window.invokeRetinaXContractAction = invokeContractAction;
@@ -2429,59 +2434,47 @@ function initNavigationA11y() {
   }
 }
 
-/* ==========================================================================
-   Module Exports (CommonJS / Node and Browser global window.RetinaX)
-   ========================================================================== */
+// Node/test compatibility: app.js stays the single entry module. The split modules
+// (app.wallet.js, app.simulators.js) are classic browser scripts with no exports of
+// their own, so they are appended and evaluated inside one function created in this
+// module's scope. Their top-level declarations therefore see app.js helpers through
+// the closure (like classic scripts see each other through the global scope), each
+// file's trailing expose block publishes its API on the shared root, and repeated
+// requires re-run everything without leaking global lexical bindings.
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = {
-    DEFAULT_CONTRACT_REGISTRY,
-    DEFAULT_ACTION_ROUTES,
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const sharedRoot = typeof window !== 'undefined' ? window : globalThis;
+
+  Object.assign(sharedRoot, {
+    CONTRACT_ACTIONS,
     ContractRegistry,
     ContractRouter,
-    SorobanRPC,
     CrossContractCall,
-    ToastSystem,
-    showCCStatus,
-    hideCCStatus,
-    setButtonLoading,
-    truncateMiddle,
-    initDemoTabs,
-    initRBACSimulator,
-    initZKSimulator,
-    initAISimulator,
-    initFHIRSimulator,
-    initDataFetchSimulator,
-    STELLAR_NETWORKS,
-    FreighterWallet,
-    SorobanClient,
-    AccessControlClient,
-    describeAccessControlError,
-    initWallet,
-  };
-} else if (typeof window !== 'undefined') {
-  window.RetinaX = Object.assign(window.RetinaX || {}, {
-    DEFAULT_CONTRACT_REGISTRY,
     DEFAULT_ACTION_ROUTES,
-    ContractRegistry,
-    ContractRouter,
+    DEFAULT_CONTRACT_REGISTRY,
     SorobanRPC,
-    CrossContractCall,
     ToastSystem,
-    showCCStatus,
-    hideCCStatus,
-    setButtonLoading,
     truncateMiddle,
-    initDemoTabs,
-    initRBACSimulator,
-    initZKSimulator,
-    initAISimulator,
-    initFHIRSimulator,
-    initDataFetchSimulator,
-    STELLAR_NETWORKS,
-    FreighterWallet,
-    SorobanClient,
-    AccessControlClient,
-    describeAccessControlError,
-    initWallet,
+    initPageTransitions,
+    initThemeToggle,
+    readStoredTheme,
+    writeStoredTheme,
   });
+  sharedRoot.root = root;
+
+  const splitSources = ['app.wallet.js', 'app.simulators.js']
+    .map((name) => {
+      const file = path.join(__dirname, name);
+      return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+    })
+    .join('\n;\n');
+  const runSplitModules = new Function('window', 'document', 'globalThis', splitSources);
+  runSplitModules(
+    sharedRoot,
+    typeof document !== 'undefined' ? document : undefined,
+    sharedRoot
+  );
+
+  module.exports = sharedRoot;
 }
