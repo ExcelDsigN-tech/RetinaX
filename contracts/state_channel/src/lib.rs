@@ -230,4 +230,50 @@ impl StateChannelContract {
             provider_key,
         )
     }
+
+    /// Lock `amount` on a multi-hop channel under `hash_lock` until `timelock`.
+    pub fn lock_htlc(
+        env: Env,
+        channel_id: u64,
+        amount: u64,
+        hash_lock: BytesN<32>,
+        timelock: u64,
+    ) -> Result<(), CommonError> {
+        channel::lock_htlc(&env, channel_id, amount, hash_lock, timelock)
+    }
+
+    /// Atomically settle a linked two-hop HTLC route by revealing `preimage`.
+    pub fn settle_two_hop(
+        env: Env,
+        in_channel_id: u64,
+        out_channel_id: u64,
+        hash_lock: BytesN<32>,
+        preimage: Bytes,
+    ) -> Result<(), CommonError> {
+        channel::settle_two_hop(&env, in_channel_id, out_channel_id, hash_lock, preimage)
+    }
+
+    /// Refund an expired, unclaimed HTLC on `channel_id`.
+    pub fn refund_htlc(
+        env: Env,
+        channel_id: u64,
+        hash_lock: BytesN<32>,
+    ) -> Result<(), CommonError> {
+        channel::refund_htlc(&env, channel_id, hash_lock)
+    }
+
+    /// Return the HTLC state for `(channel_id, hash_lock)`.
+    pub fn get_htlc(env: Env, channel_id: u64, hash_lock: BytesN<32>) -> Option<channel::Htlc> {
+        channel::get_htlc(&env, channel_id, hash_lock)
+    }
+
+    /// Return the channel state for `channel_id`.
+    pub fn get_channel(env: Env, channel_id: u64) -> Option<channel::Channel> {
+        channel::get_channel(&env, channel_id)
+    }
+
+    /// Return the amount currently locked in pending HTLCs on `channel_id`.
+    pub fn get_locked_amount(env: Env, channel_id: u64) -> u64 {
+        channel::get_locked_amount(&env, channel_id)
+    }
 }

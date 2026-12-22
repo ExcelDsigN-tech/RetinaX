@@ -663,11 +663,13 @@ Can also return shared `CommonError` codes (see `common`).
 
 | Code | Variant | Meaning |
 |---:|---|---|
-| 1 | `BallotNotOpen` |  |
-| 2 | `InvalidProof` |  |
-| 3 | `NullifierAlreadyUsed` |  |
-| 4 | `InvalidOption` |  |
-| 5 | `Unauthorized` |  |
-| 6 | `MerkleRootNotSet` |  |
+| 1 | `BallotNotOpen` | Voting is not open (closed early, before `open_time`, or at/after `close_time`). |
+| 2 | `InvalidProof` | ZK proof verification failed or verification key is not configured. |
+| 3 | `NullifierAlreadyUsed` | Nullifier has already been spent on this ballot. |
+| 4 | `InvalidOption` | Option index is out of range or `option_count < 2`. |
+| 5 | `Unauthorized` | Caller is not the ballot's administrator. |
+| 6 | `MerkleRootNotSet` | Merkle root has not been configured for this ballot. |
+| 7 | `BallotNotFound` | No ballot exists for the given ID. |
+| 8 | `InvalidTimeWindow` | Invalid time window (`close_time <= open_time`). |
 
 <!-- END GENERATED ERROR CODES -->
