@@ -116,3 +116,79 @@ body {
   position: relative;
   z-index: 2;
 }
+
+/* ==========================================================================
+   Low-vision mode (#638): larger type, AAA contrast and no motion in one switch.
+   app.js sets data-vision="low" on <html>; it defaults on for prefers-contrast: more.
+   Every element is repainted with the two tokens below, so all text is 21:1.
+   ========================================================================== */
+:root[data-vision="low"] {
+  --lv-fg: #000000;
+  --lv-bg: #ffffff;
+  font-size: 125%;
+  scroll-behavior: auto;
+}
+
+:root[data-vision="low"][data-theme="dark"] {
+  --lv-fg: #ffffff;
+  --lv-bg: #000000;
+}
+
+:root[data-vision="low"] body,
+:root[data-vision="low"] body *:not(svg *),
+:root[data-vision="low"] body *::before,
+:root[data-vision="low"] body *::after {
+  color: var(--lv-fg) !important;
+  background-color: var(--lv-bg) !important;
+  background-image: none !important;
+  border-color: var(--lv-fg) !important;
+  text-shadow: none !important;
+  box-shadow: none !important;
+  animation: none !important;
+  transition: none !important;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+:root[data-vision="low"] [data-aos] {
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+:root[data-vision="low"] a {
+  text-decoration: underline !important;
+}
+
+:root[data-vision="low"] :is(button, .btn, input, select, textarea) {
+  border: 2px solid var(--lv-fg) !important;
+  white-space: normal !important;
+}
+
+:root[data-vision="low"] :focus-visible {
+  outline: 3px solid var(--lv-fg) !important;
+  outline-offset: 3px !important;
+}
+
+:root[data-vision="low"] :is(.navbar, .nav-actions) {
+  position: static !important;
+  height: auto !important;
+  flex-wrap: wrap !important;
+}
+
+/* Single column and wrapping text so nothing is cut off at 200% zoom. */
+:root[data-vision="low"] .demo-tab-panel {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+:root[data-vision="low"] .demo-body {
+  padding: 1rem !important;
+}
+
+:root[data-vision="low"] :is(select, input, textarea) {
+  max-width: 100%;
+}
+
+:root[data-vision="low"] .repo-avatar__commit-message {
+  white-space: normal !important;
+  text-overflow: clip !important;
+}

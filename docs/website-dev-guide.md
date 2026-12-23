@@ -213,6 +213,34 @@ already loaded.
 - announce dynamic content with `role="status"` or `aria-live` regions;
 - stay keyboard operable, including closing overlays with Escape.
 
+#### Low-vision mode
+
+The **Low vision** button in the navbar sets `data-vision="low"` on `<html>`. In that mode
+`components/base.css` raises the root font size to 125%, paints every element with two tokens
+(`--lv-fg` / `--lv-bg`, 21:1 in both themes, so all text meets WCAG AAA), underlines links, thickens
+borders and focus rings, and turns off animations and transitions. The choice is stored in
+`localStorage` under `retinax-low-vision` (`on` / `off`). With no stored choice the mode follows
+`prefers-contrast: more`; `prefers-reduced-motion` is honoured in every mode. New components need no
+extra work for low-vision mode, but must not rely on fixed widths that cut text off at 200% zoom.
+`low-vision.test.js` checks the contrast tokens and the toggle.
+
+#### Consent timeline
+
+`<consent-timeline>` (in `components/transaction-history.js`) draws grants, revocations and reads on
+a time axis from audit-shaped entries `{ actor, action, target, timestamp, result, expiresAt? }`.
+Picking a date lists who held access at the end of that UTC day (`accessAt(entries, date)`): failed
+grants or revokes change nothing, and a grant stops counting at its `expiresAt`. The SVG is
+`aria-hidden`; the same events are in a table for screen readers, and markers differ by shape as
+well as colour.
+
+#### Prescription card and QR code
+
+`PrescriptionList` renders a print-friendly card when a contract ID is configured
+(`contractId` option or `data-contract-id`). Its QR code (`components/qr-code.js`, no dependencies)
+holds only `verify.html?ref=<record id>&contract=<contract id>`; both values are checked against
+strict patterns, so clinical values never reach the code. `verify.html` shows the reference and
+explains that the optician needs an access grant; it makes no network calls and shows no health data.
+
 ## Creating a component
 
 Use [`empty-state.js`](../website/components/empty-state.js) as the reference for a custom element.

@@ -172,3 +172,116 @@
     content: none;
   }
 }
+/* Consent timeline (#639) */
+.consent-timeline {
+  display: block;
+  color: var(--text-main);
+}
+
+.consent-timeline__picker {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  font-weight: 600;
+}
+
+.consent-timeline__date {
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-main);
+  font: inherit;
+}
+
+.consent-timeline__result {
+  margin: 0.75rem 0;
+}
+
+.consent-timeline__result ul {
+  margin: 0.25rem 0 0 1.25rem;
+}
+
+.consent-timeline__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.consent-timeline__line {
+  stroke: var(--border-accent);
+  stroke-width: 2;
+}
+
+.consent-timeline__cursor {
+  stroke: var(--text-main);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.consent-timeline__tick {
+  fill: var(--text-muted);
+  font-size: 11px;
+}
+
+.consent-timeline__mark {
+  stroke-width: 2;
+}
+
+.consent-timeline__mark--grant,
+.consent-timeline__key--grant {
+  fill: var(--status-green);
+  stroke: var(--status-green);
+  background: var(--status-green);
+  border-radius: 50%;
+}
+
+.consent-timeline__mark--revoke,
+.consent-timeline__key--revoke {
+  fill: var(--status-rose);
+  stroke: var(--status-rose);
+  background: var(--status-rose);
+}
+
+.consent-timeline__mark--read,
+.consent-timeline__key--read {
+  fill: var(--clinical-blue);
+  stroke: var(--clinical-blue);
+  background: var(--clinical-blue);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.consent-timeline__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin: 0.5rem 0 1rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+
+.consent-timeline__key {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-right: 0.35rem;
+}
+
+.consent-timeline__scroll {
+  overflow-x: auto;
+}
+
+.consent-timeline table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.consent-timeline th,
+.consent-timeline td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--border-color);
+  text-align: left;
+  overflow-wrap: anywhere;
+}

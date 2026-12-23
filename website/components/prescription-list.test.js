@@ -330,3 +330,110 @@ test('destroy() removes the component from the DOM', () => {
   assert.equal(list._mount, null, 'should clear the mount reference');
   assert.equal(list._root, null, 'should clear the root reference');
 });
+
+/* --------------------------------------------------------------------------
+   Prescription card with QR code (#640)
+   -------------------------------------------------------------------------- */
+
+const CONTRACT = 'CVISIONREC77RETINAXOPHTHALMOLOGYEHRRECORDDATA000004';
+
+test('verificationLink carries only the record reference and contract ID', () => {
+  const link = PrescriptionList.verificationLink(101, CONTRACT);
+  assert.equal(link, `verify.html?ref=101&contract=${CONTRACT}`);
+  const params = new URLSearchParams(link.split('?')[1]);
+  assert.deepEqual([...params.keys()], ['ref', 'contract']);
+});
+
+test('verificationLink rejects anything that is not a numeric ref and a contract ID', () => {
+  assert.equal(PrescriptionList.verificationLink('101', ''), null);
+  assert.equal(PrescriptionList.verificationLink('-2.50', CONTRACT), null);
+  assert.equal(PrescriptionList.verificationLink('1', 'GPATIENT0000'), null);
+  assert.equal(PrescriptionList.verificationLink('1', 'C<script>'), null);
+  assert.equal(PrescriptionList.verificationLink(undefined, CONTRACT), null);
+});
+
+test('verificationLink resolves against the page URL when one exists', () => {
+  global.location = { href: 'https://retinax.example/app/index.html#demo' };
+  try {
+    assert.equal(
+      PrescriptionList.verificationLink(7, CONTRACT, 'verify.html'),
+      `https://retinax.example/app/verify.html?ref=7&contract=${CONTRACT}`
+    );
+  } finally {
+    delete global.location;
+  }
+});
+
+test('renders a QR card and print button only when a contract ID is configured', () => {
+  const without = mountList({ prescriptions: [makeRx({ id: 101 })] }).root;
+  assert.ok(!without.innerHTML.includes('prescription-list__qr'), 'no QR without a contract');
+
+  const { root } = mountList({ prescriptions: [makeRx({ id: 101 })], contractId: CONTRACT });
+  assert.ok(root.innerHTML.includes('<svg'), 'should render the QR code');
+  assert.ok(root.innerHTML.includes('data-print-rx="101"'), 'should render a print button');
+  assert.ok(root.innerHTML.includes('needs an access grant'), 'should say a grant is needed');
+});
+
+test('the QR code encodes no clinical values', () => {
+  const QrCode = require('./qr-code.js');
+  const rx = makeRx({ id: 101 });
+  const { root } = mountList({ prescriptions: [rx], contractId: CONTRACT });
+  const svg = root.innerHTML.match(/<svg[\s\S]*?<\/svg>/)[0];
+  const expected = QrCode.toSvg(
+    PrescriptionList.verificationLink(101, CONTRACT),
+    'QR code to verify prescription 101'
+  );
+  assert.equal(svg, expected, 'QR must be exactly the verification link');
+  const link = PrescriptionList.verificationLink(101, CONTRACT);
+  ['-2.50', '-0.75', '180', '32.0', 'GPATIENT'].forEach((value) => {
+    assert.ok(!link.includes(value), `link must not contain ${value}`);
+  });
+});
+
+test('reads the contract ID from data-contract-id', () => {
+  const { root } = mountList(
+    {},
+    { prescriptions: JSON.stringify([makeRx({ id: 5 })]), contractId: CONTRACT }
+  );
+  assert.ok(root.innerHTML.includes('data-print-rx="5"'));
+});
+
+test('printCard marks only the chosen card while printing, then clears the marks', () => {
+  const { list, root } = mountList({
+    prescriptions: [makeRx({ id: 1 }), makeRx({ id: 2 })],
+    contractId: CONTRACT,
+  });
+  const cards = [new MockEl(), new MockEl()];
+  cards[0].setAttribute('data-rx-id', '1');
+  cards[1].setAttribute('data-rx-id', '2');
+  root.querySelectorAll = () => cards;
+  const html = new MockEl();
+  global.document.documentElement = html;
+  let seen = null;
+  global.print = () => {
+    seen = [cards[0].className, cards[1].className, html.className];
+  };
+  try {
+    list.printCard(2);
+    assert.deepEqual(seen, ['', 'is-printing', 'rx-printing']);
+    assert.equal(cards[1].className, '');
+    assert.equal(html.className, '');
+
+    seen = null;
+    list.printCard(99);
+    assert.equal(seen, null, 'unknown id should not print');
+  } finally {
+    delete global.print;
+    delete global.document.documentElement;
+  }
+});
+
+test('verify.html shows only the reference and contract, and makes no network calls', () => {
+  const fs = require('node:fs');
+  const page = fs.readFileSync(require('node:path').join(__dirname, '..', 'verify.html'), 'utf8');
+  const script = page.match(/<script>([\s\S]*?)<\/script>/)[1];
+  assert.ok(!/fetch\(|XMLHttpRequest|innerHTML/.test(script), 'no network calls or HTML injection');
+  assert.match(script, /\^\\d\{1,20\}\$/);
+  assert.match(script, /\^C\[A-Z0-9\]\{1,63\}\$/);
+  assert.match(page, /access grant/i);
+});

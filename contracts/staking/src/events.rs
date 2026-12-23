@@ -1,6 +1,4 @@
-#![allow(deprecated)] // events().publish migration tracked separately
-
-use soroban_sdk::{symbol_short, Address, Env, String};
+use soroban_sdk::{contractevent, Address, Env, String};
 
 // ── Event payloads ──────────────────────────────────────────────────────────
 
@@ -189,6 +187,11 @@ pub struct AppealResolvedEvent {
 
 // ── Publishers ──────────────────────────────────────────────────────────────
 
+#[contractevent(topics = ["INIT"], data_format = "single-value")]
+struct Initialized {
+    data: InitializedEvent,
+}
+
 pub fn publish_initialized(
     env: &Env,
     admin: Address,
@@ -197,9 +200,8 @@ pub fn publish_initialized(
     reward_rate: i128,
     lock_period: u64,
 ) {
-    env.events().publish(
-        (symbol_short!("INIT"),),
-        InitializedEvent {
+    Initialized {
+        data: InitializedEvent {
             admin,
             stake_token,
             reward_token,
@@ -207,19 +209,35 @@ pub fn publish_initialized(
             lock_period,
             timestamp: env.ledger().timestamp(),
         },
-    );
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["STAKED"], data_format = "single-value")]
+struct Staked {
+    #[topic]
+    staker: Address,
+    data: StakedEvent,
 }
 
 pub fn publish_staked(env: &Env, staker: Address, amount: i128, new_total_staked: i128) {
-    env.events().publish(
-        (symbol_short!("STAKED"), staker.clone()),
-        StakedEvent {
+    Staked {
+        staker: staker.clone(),
+        data: StakedEvent {
             staker,
             amount,
             new_total_staked,
             timestamp: env.ledger().timestamp(),
         },
-    );
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["UNSTK_REQ"], data_format = "single-value")]
+struct UnstakeRequested {
+    #[topic]
+    staker: Address,
+    data: UnstakeRequestedEvent,
 }
 
 pub fn publish_unstake_requested(
@@ -229,123 +247,196 @@ pub fn publish_unstake_requested(
     amount: i128,
     unlock_at: u64,
 ) {
-    env.events().publish(
-        (symbol_short!("UNSTK_REQ"), staker.clone()),
-        UnstakeRequestedEvent {
+    UnstakeRequested {
+        staker: staker.clone(),
+        data: UnstakeRequestedEvent {
             request_id,
             staker,
             amount,
             unlock_at,
             timestamp: env.ledger().timestamp(),
         },
-    );
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["WITHDRAWN"], data_format = "single-value")]
+struct Withdrawn {
+    #[topic]
+    staker: Address,
+    data: WithdrawnEvent,
 }
 
 pub fn publish_withdrawn(env: &Env, request_id: u64, staker: Address, amount: i128) {
-    env.events().publish(
-        (symbol_short!("WITHDRAWN"), staker.clone()),
-        WithdrawnEvent {
+    Withdrawn {
+        staker: staker.clone(),
+        data: WithdrawnEvent {
             request_id,
             staker,
             amount,
             timestamp: env.ledger().timestamp(),
         },
-    );
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["CLMD"], data_format = "single-value")]
+struct RewardClaimed {
+    #[topic]
+    staker: Address,
+    data: RewardClaimedEvent,
 }
 
 pub fn publish_reward_claimed(env: &Env, staker: Address, amount: i128) {
-    env.events().publish(
-        (symbol_short!("CLMD"), staker.clone()),
-        RewardClaimedEvent {
+    RewardClaimed {
+        staker: staker.clone(),
+        data: RewardClaimedEvent {
             staker,
             amount,
             timestamp: env.ledger().timestamp(),
         },
-    );
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["RWD_RATE"], data_format = "single-value")]
+struct RewardRateSet {
+    data: RewardRateSetEvent,
 }
 
 pub fn publish_reward_rate_set(env: &Env, new_rate: i128) {
-    env.events().publish(
-        (symbol_short!("RWD_RATE"),),
-        RewardRateSetEvent {
+    RewardRateSet {
+        data: RewardRateSetEvent {
             new_rate,
             timestamp: env.ledger().timestamp(),
         },
-    );
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["RATE_PROP"], data_format = "single-value")]
+struct RewardRateProposed {
+    data: RewardRateProposedEvent,
 }
 
 pub fn publish_reward_rate_proposed(env: &Env, new_rate: i128, effective_at: u64) {
-    env.events().publish(
-        (symbol_short!("RATE_PROP"),),
-        RewardRateProposedEvent {
+    RewardRateProposed {
+        data: RewardRateProposedEvent {
             new_rate,
             effective_at,
             timestamp: env.ledger().timestamp(),
         },
-    );
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["RATE_APLY"], data_format = "single-value")]
+struct RewardRateApplied {
+    data: RewardRateAppliedEvent,
 }
 
 pub fn publish_reward_rate_applied(env: &Env, new_rate: i128) {
-    env.events().publish(
-        (symbol_short!("RATE_APLY"),),
-        RewardRateAppliedEvent {
+    RewardRateApplied {
+        data: RewardRateAppliedEvent {
             new_rate,
             timestamp: env.ledger().timestamp(),
         },
-    );
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["RATE_DLY"], data_format = "single-value")]
+struct RateChangeDelaySet {
+    data: RateChangeDelaySetEvent,
 }
 
 pub fn publish_rate_change_delay_set(env: &Env, delay: u64) {
-    env.events().publish(
-        (symbol_short!("RATE_DLY"),),
-        RateChangeDelaySetEvent {
+    RateChangeDelaySet {
+        data: RateChangeDelaySetEvent {
             delay,
             timestamp: env.ledger().timestamp(),
         },
-    );
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["LOCK_SET"], data_format = "single-value")]
+struct LockPeriodSet {
+    data: LockPeriodSetEvent,
 }
 
 pub fn publish_lock_period_set(env: &Env, new_period: u64) {
-    env.events().publish(
-        (symbol_short!("LOCK_SET"),),
-        LockPeriodSetEvent {
+    LockPeriodSet {
+        data: LockPeriodSetEvent {
             new_period,
             timestamp: env.ledger().timestamp(),
         },
-    );
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["ADM_PROP"], data_format = "single-value")]
+struct AdminTransferProposed {
+    #[topic]
+    current_admin: Address,
+    data: AdminTransferProposedEvent,
 }
 
 pub fn publish_admin_transfer_proposed(env: &Env, current_admin: Address, proposed_admin: Address) {
-    env.events().publish(
-        (symbol_short!("ADM_PROP"), current_admin.clone()),
-        AdminTransferProposedEvent {
+    AdminTransferProposed {
+        current_admin: current_admin.clone(),
+        data: AdminTransferProposedEvent {
             current_admin,
             proposed_admin,
             timestamp: env.ledger().timestamp(),
         },
-    );
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["ADM_ACPT"], data_format = "single-value")]
+struct AdminTransferAccepted {
+    #[topic]
+    new_admin: Address,
+    data: AdminTransferAcceptedEvent,
 }
 
 pub fn publish_admin_transfer_accepted(env: &Env, old_admin: Address, new_admin: Address) {
-    env.events().publish(
-        (symbol_short!("ADM_ACPT"), new_admin.clone()),
-        AdminTransferAcceptedEvent {
+    AdminTransferAccepted {
+        new_admin: new_admin.clone(),
+        data: AdminTransferAcceptedEvent {
             old_admin,
             new_admin,
             timestamp: env.ledger().timestamp(),
         },
-    );
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["ADM_CNCL"], data_format = "single-value")]
+struct AdminTransferCancelled {
+    #[topic]
+    admin: Address,
+    data: AdminTransferCancelledEvent,
 }
 
 pub fn publish_admin_transfer_cancelled(env: &Env, admin: Address, cancelled_proposed: Address) {
-    env.events().publish(
-        (symbol_short!("ADM_CNCL"), admin.clone()),
-        AdminTransferCancelledEvent {
+    AdminTransferCancelled {
+        admin: admin.clone(),
+        data: AdminTransferCancelledEvent {
             admin,
             cancelled_proposed,
             timestamp: env.ledger().timestamp(),
         },
-    );
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["SLASHED"], data_format = "single-value")]
+struct Slashed {
+    #[topic]
+    validator: Address,
+    data: SlashedEvent,
 }
 
 pub fn publish_slashed(
@@ -356,9 +447,9 @@ pub fn publish_slashed(
     new_validator_stake: i128,
     new_total_staked: i128,
 ) {
-    env.events().publish(
-        (symbol_short!("SLASHED"), validator.clone()),
-        SlashedEvent {
+    Slashed {
+        validator: validator.clone(),
+        data: SlashedEvent {
             admin,
             validator,
             amount,
@@ -366,7 +457,15 @@ pub fn publish_slashed(
             new_total_staked,
             timestamp: env.ledger().timestamp(),
         },
-    );
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["SLIP_EXC"], data_format = "single-value")]
+struct SlippageExceeded {
+    #[topic]
+    staker: Address,
+    data: SlippageExceededEvent,
 }
 
 pub fn publish_slippage_exceeded(
@@ -375,15 +474,25 @@ pub fn publish_slippage_exceeded(
     expected_share_bps: i128,
     actual_share_bps: i128,
 ) {
-    env.events().publish(
-        (symbol_short!("SLIP_EXC"), staker.clone()),
-        SlippageExceededEvent {
+    SlippageExceeded {
+        staker: staker.clone(),
+        data: SlippageExceededEvent {
             staker,
             expected_share_bps,
             actual_share_bps,
             timestamp: env.ledger().timestamp(),
         },
-    );
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["ACC_VIOL"], data_format = "single-value")]
+struct AccessViolation {
+    #[topic]
+    caller: Address,
+    #[topic]
+    action: String,
+    data: AccessViolationEvent,
 }
 
 pub fn publish_access_violation(
@@ -392,15 +501,24 @@ pub fn publish_access_violation(
     action: String,
     required_permission: String,
 ) {
-    env.events().publish(
-        (symbol_short!("ACC_VIOL"), caller.clone(), action.clone()),
-        AccessViolationEvent {
+    AccessViolation {
+        caller: caller.clone(),
+        action: action.clone(),
+        data: AccessViolationEvent {
             caller,
             action,
             required_permission,
             timestamp: env.ledger().timestamp(),
         },
-    );
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["APL_FILE"], data_format = "single-value")]
+struct AppealFiled {
+    #[topic]
+    validator: Address,
+    data: AppealFiledEvent,
 }
 
 pub fn publish_appeal_filed(
@@ -410,16 +528,24 @@ pub fn publish_appeal_filed(
     slash_id: u64,
     requested_amount: i128,
 ) {
-    env.events().publish(
-        (symbol_short!("APL_FILE"), validator.clone()),
-        AppealFiledEvent {
+    AppealFiled {
+        validator: validator.clone(),
+        data: AppealFiledEvent {
             appeal_id,
             validator,
             slash_id,
             requested_amount,
             timestamp: env.ledger().timestamp(),
         },
-    );
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["APL_RES"], data_format = "single-value")]
+struct AppealResolved {
+    #[topic]
+    validator: Address,
+    data: AppealResolvedEvent,
 }
 
 pub fn publish_appeal_resolved(
@@ -434,9 +560,10 @@ pub fn publish_appeal_resolved(
         crate::AppealStatus::Approved => AppealOutcome::Approved,
         _ => AppealOutcome::Rejected,
     };
-    env.events().publish(
-        (symbol_short!("APL_RES"), validator.clone()),
-        AppealResolvedEvent {
+
+    AppealResolved {
+        validator: validator.clone(),
+        data: AppealResolvedEvent {
             appeal_id,
             validator,
             slash_id,
@@ -444,7 +571,8 @@ pub fn publish_appeal_resolved(
             outcome,
             timestamp: env.ledger().timestamp(),
         },
-    );
+    }
+    .publish(env);
 }
 
 /// Fired when a reporter deposits a bond and submits a slash allegation.
@@ -469,6 +597,13 @@ pub struct EvidenceResolvedEvent {
     pub timestamp: u64,
 }
 
+#[contractevent(topics = ["EVD_SUB"], data_format = "single-value")]
+struct EvidenceSubmitted {
+    #[topic]
+    evidence_id: u64,
+    data: EvidenceSubmittedEvent,
+}
+
 pub fn publish_evidence_submitted(
     env: &Env,
     evidence_id: u64,
@@ -476,16 +611,24 @@ pub fn publish_evidence_submitted(
     requested_amount: i128,
     bond: i128,
 ) {
-    env.events().publish(
-        (symbol_short!("EVD_SUB"), evidence_id),
-        EvidenceSubmittedEvent {
+    EvidenceSubmitted {
+        evidence_id,
+        data: EvidenceSubmittedEvent {
             evidence_id,
             reporter,
             requested_amount,
             bond,
             timestamp: env.ledger().timestamp(),
         },
-    );
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["EVD_RES"], data_format = "single-value")]
+struct EvidenceResolved {
+    #[topic]
+    evidence_id: u64,
+    data: EvidenceResolvedEvent,
 }
 
 pub fn publish_evidence_resolved(
@@ -495,14 +638,33 @@ pub fn publish_evidence_resolved(
     confirmed: bool,
     slash_id: u64,
 ) {
-    env.events().publish(
-        (symbol_short!("EVD_RES"), evidence_id),
-        EvidenceResolvedEvent {
+    EvidenceResolved {
+        evidence_id,
+        data: EvidenceResolvedEvent {
             evidence_id,
             reviewer,
             confirmed,
             slash_id,
             timestamp: env.ledger().timestamp(),
         },
-    );
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["UNDELEG"], data_format = "single-value")]
+struct Undelegated {
+    #[topic]
+    provider: Address,
+    #[topic]
+    delegator: Address,
+    amount: i128,
+}
+
+pub fn publish_undelegated(env: &Env, provider: Address, delegator: Address, amount: i128) {
+    Undelegated {
+        provider,
+        delegator,
+        amount,
+    }
+    .publish(env);
 }

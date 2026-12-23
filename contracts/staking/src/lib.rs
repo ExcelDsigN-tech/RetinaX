@@ -1,6 +1,4 @@
 #![no_std]
-// Retain the existing Soroban event topics and payload layouts for deployed consumers.
-#![allow(deprecated)]
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 pub mod audit;
@@ -1980,10 +1978,7 @@ impl StakingContract {
         let prov_total: i128 = store.get(&prov_key).unwrap_or(0);
         store.set(&prov_key, &prov_total.saturating_sub(amount));
 
-        env.events().publish(
-            (symbol_short!("UNDELEG"), record.provider, delegator),
-            amount,
-        );
+        events::publish_undelegated(&env, record.provider, delegator, amount);
 
         Ok(())
     }

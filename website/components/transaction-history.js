@@ -341,8 +341,296 @@
     customElements.define('transaction-history', TransactionHistory);
   }
 
+  /* ------------------------------------------------------------------------
+     Consent timeline (#639): grants, revocations and reads on a time axis, with
+     "who had access on <date>". Entries use the audit shape
+     { actor, action, target, timestamp, result, expiresAt? }.
+     ------------------------------------------------------------------------ */
+  const FAILED_RESULTS = ['denied', 'error', 'failed', 'fail'];
+
+  /** Classifies an audit action as 'grant', 'revoke', 'read', or null when it is not consent related. */
+  function consentKind(action) {
+    const name = String(action || '').toLowerCase();
+    if (/revoke|expire/.test(name)) return 'revoke';
+    if (/grant/.test(name)) return 'grant';
+    if (/^(get|read|view)_/.test(name)) return 'read';
+    return null;
+  }
+
+  /** Consent-related events in time order. A grant or revoke names the grantee in `target`; a read is by `actor`. */
+  function consentEvents(entries) {
+    const list = Array.isArray(entries) ? entries.filter(Boolean) : [];
+    return list
+      .map((entry) => {
+        const kind = consentKind(entry.action);
+        const seconds = toSeconds(entry.timestamp);
+        if (!kind || seconds === null) return null;
+        const failed = FAILED_RESULTS.includes(String(entry.result || '').toLowerCase());
+        return {
+          kind,
+          seconds,
+          who: String(kind === 'read' ? entry.actor || '' : entry.target || ''),
+          detail: String(kind === 'read' ? entry.target || '' : entry.actor || ''),
+          action: String(entry.action),
+          failed,
+          expiresAt: toSeconds(entry.expiresAt),
+        };
+      })
+      .filter(Boolean)
+      .sort((a, b) => a.seconds - b.seconds);
+  }
+
+  /**
+   * Who held access at the end of the given UTC day (YYYY-MM-DD). Failed grants and revokes
+   * change nothing, and a grant stops counting after its expiresAt.
+   * Returns [{ who, since }] sorted by who, or null for an invalid date.
+   */
+  function accessAt(entries, date) {
+    const bounds = dayBounds(date);
+    if (!bounds) return null;
+    const holders = new Map();
+    consentEvents(entries).forEach((event) => {
+      if (event.seconds > bounds.end || event.failed || !event.who) return;
+      if (event.kind === 'grant') holders.set(event.who, event);
+      else if (event.kind === 'revoke') holders.delete(event.who);
+    });
+    return Array.from(holders.values())
+      .filter((grant) => grant.expiresAt === null || grant.expiresAt > bounds.end)
+      .map((grant) => ({ who: grant.who, since: grant.seconds }))
+      .sort((a, b) => a.who.localeCompare(b.who));
+  }
+
+  function utcDate(seconds) {
+    return new Date(seconds * 1000).toISOString().slice(0, 10);
+  }
+
+  function kindLabel(kind, failed) {
+    const labels = {
+      grant: tr('components.consent.grant', 'Access granted'),
+      revoke: tr('components.consent.revoke', 'Access revoked'),
+      read: tr('components.consent.read', 'Record read'),
+    };
+    return failed
+      ? tr('components.consent.failed', '{event} (denied)', { event: labels[kind] })
+      : labels[kind];
+  }
+
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const AXIS = { width: 600, height: 90, left: 20, right: 580, y: 50 };
+
+  function svgEl(name, attrs) {
+    const el = document.createElementNS(SVG_NS, name);
+    Object.keys(attrs).forEach((key) => el.setAttribute(key, String(attrs[key])));
+    return el;
+  }
+
+  // Shape as well as colour tells the kinds apart: circle = grant, square = revoke, triangle = read.
+  function marker(kind, x, y, failed) {
+    let el;
+    if (kind === 'grant') el = svgEl('circle', { cx: x, cy: y, r: 7 });
+    else if (kind === 'revoke') el = svgEl('rect', { x: x - 6, y: y - 6, width: 12, height: 12 });
+    else el = svgEl('polygon', { points: `${x},${y - 8} ${x + 7},${y + 6} ${x - 7},${y + 6}` });
+    el.setAttribute('class', `consent-timeline__mark consent-timeline__mark--${kind}`);
+    if (failed) el.setAttribute('fill', 'none');
+    return el;
+  }
+
+  class ConsentTimeline extends ElementBase {
+    constructor() {
+      super();
+      this._entries = [];
+      this._date = '';
+      this._onLanguageChange = () => this.build();
+    }
+
+    get entries() {
+      return this._entries;
+    }
+
+    set entries(value) {
+      this._entries = Array.isArray(value) ? value : [];
+      const events = consentEvents(this._entries);
+      this._date = events.length ? utcDate(events[events.length - 1].seconds) : '';
+      if (this.isConnected) this.build();
+    }
+
+    connectedCallback() {
+      document.addEventListener('retinax:languagechange', this._onLanguageChange);
+      this.build();
+    }
+
+    disconnectedCallback() {
+      document.removeEventListener('retinax:languagechange', this._onLanguageChange);
+    }
+
+    build() {
+      this.innerHTML =
+        '<div class="consent-timeline">' +
+        '<label class="consent-timeline__picker">' +
+        trh('components.consent.pick', 'Who had access on') +
+        ' <input type="date" class="consent-timeline__date"></label>' +
+        '<div class="consent-timeline__result" aria-live="polite"></div>' +
+        '<div class="consent-timeline__axis" aria-hidden="true"></div>' +
+        '<ul class="consent-timeline__legend" aria-hidden="true">' +
+        '<li><span class="consent-timeline__key consent-timeline__key--grant"></span>' +
+        trh('components.consent.grant', 'Access granted') +
+        '</li><li><span class="consent-timeline__key consent-timeline__key--revoke"></span>' +
+        trh('components.consent.revoke', 'Access revoked') +
+        '</li><li><span class="consent-timeline__key consent-timeline__key--read"></span>' +
+        trh('components.consent.read', 'Record read') +
+        '</li></ul>' +
+        '<div class="consent-timeline__scroll"><table>' +
+        '<caption>' +
+        trh('components.consent.caption', 'Consent events') +
+        '</caption><thead><tr>' +
+        '<th scope="col">' +
+        trh('components.common.timestamp', 'Timestamp') +
+        '</th><th scope="col">' +
+        trh('components.consent.event', 'Event') +
+        '</th><th scope="col">' +
+        trh('components.consent.who', 'Who') +
+        '</th><th scope="col">' +
+        trh('components.consent.detail', 'By / record') +
+        '</th></tr></thead><tbody class="consent-timeline__body"></tbody></table></div>' +
+        '</div>';
+
+      const input = this.querySelector('.consent-timeline__date');
+      input.value = this._date;
+      input.addEventListener('input', (event) => {
+        this._date = event.target.value;
+        this.renderAccess();
+        this.renderAxis();
+      });
+      this.renderRows();
+      this.renderAccess();
+      this.renderAxis();
+    }
+
+    renderRows() {
+      const body = this.querySelector('.consent-timeline__body');
+      const events = consentEvents(this._entries);
+      if (events.length === 0) {
+        const row = document.createElement('tr');
+        const cell = document.createElement('td');
+        cell.colSpan = 4;
+        cell.textContent = tr('components.consent.empty', 'No consent events to show.');
+        row.appendChild(cell);
+        body.appendChild(row);
+        return;
+      }
+      events.forEach((event) => {
+        const row = document.createElement('tr');
+        [
+          formatTimestamp(event.seconds),
+          kindLabel(event.kind, event.failed),
+          event.who,
+          event.detail,
+        ]
+          .map((value) => value || '-')
+          .forEach((value) => {
+            const cell = document.createElement('td');
+            cell.textContent = value;
+            row.appendChild(cell);
+          });
+        body.appendChild(row);
+      });
+    }
+
+    renderAccess() {
+      const box = this.querySelector('.consent-timeline__result');
+      box.textContent = '';
+      const holders = accessAt(this._entries, this._date);
+      if (holders === null) {
+        box.textContent = tr('components.consent.pickPrompt', 'Pick a date to see who had access.');
+        return;
+      }
+      if (holders.length === 0) {
+        box.textContent = tr('components.consent.nobody', 'Nobody had access on {date}.', {
+          date: this._date,
+        });
+        return;
+      }
+      const heading = document.createElement('p');
+      heading.textContent = tr('components.consent.holders', 'Access on {date}:', {
+        date: this._date,
+      });
+      const list = document.createElement('ul');
+      holders.forEach((holder) => {
+        const item = document.createElement('li');
+        item.textContent = tr('components.consent.since', '{who} (since {since})', {
+          who: holder.who,
+          since: formatTimestamp(holder.since),
+        });
+        list.appendChild(item);
+      });
+      box.appendChild(heading);
+      box.appendChild(list);
+    }
+
+    renderAxis() {
+      const box = this.querySelector('.consent-timeline__axis');
+      box.textContent = '';
+      const events = consentEvents(this._entries);
+      if (events.length === 0) return;
+      const first = events[0].seconds;
+      const last = events[events.length - 1].seconds;
+      const span = Math.max(1, last - first);
+      const xOf = (seconds) =>
+        AXIS.left +
+        ((Math.min(Math.max(seconds, first), last) - first) / span) * (AXIS.right - AXIS.left);
+
+      const svg = svgEl('svg', {
+        viewBox: `0 0 ${AXIS.width} ${AXIS.height}`,
+        class: 'consent-timeline__svg',
+        focusable: 'false',
+      });
+      svg.appendChild(
+        svgEl('line', {
+          x1: AXIS.left,
+          x2: AXIS.right,
+          y1: AXIS.y,
+          y2: AXIS.y,
+          class: 'consent-timeline__line',
+        })
+      );
+      events.forEach((event) => {
+        const mark = marker(event.kind, xOf(event.seconds), AXIS.y, event.failed);
+        const title = svgEl('title', {});
+        title.textContent = `${formatTimestamp(event.seconds)}: ${kindLabel(event.kind, event.failed)}, ${event.who}`;
+        mark.appendChild(title);
+        svg.appendChild(mark);
+      });
+      const bounds = dayBounds(this._date);
+      if (bounds) {
+        const x = xOf(bounds.end);
+        svg.appendChild(
+          svgEl('line', { x1: x, x2: x, y1: 15, y2: 80, class: 'consent-timeline__cursor' })
+        );
+      }
+      [first, last].forEach((seconds, i) => {
+        const label = svgEl('text', {
+          x: i === 0 ? AXIS.left : AXIS.right,
+          y: 82,
+          'text-anchor': i === 0 ? 'start' : 'end',
+          class: 'consent-timeline__tick',
+        });
+        label.textContent = utcDate(seconds);
+        svg.appendChild(label);
+      });
+      box.appendChild(svg);
+    }
+  }
+
+  if (typeof customElements !== 'undefined' && !customElements.get('consent-timeline')) {
+    customElements.define('consent-timeline', ConsentTimeline);
+  }
+
   return {
     TransactionHistory,
+    ConsentTimeline,
+    consentKind,
+    consentEvents,
+    accessAt,
     filterEntries,
     paginate,
     formatTimestamp,

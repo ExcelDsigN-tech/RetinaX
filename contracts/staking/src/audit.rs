@@ -2,12 +2,21 @@ extern crate alloc;
 use alloc::vec::Vec;
 use audit::merkle_log::hash_leaf;
 use audit::types::LogSegmentId;
-use soroban_sdk::{contracttype, symbol_short, Address, BytesN, Env, String, Symbol};
+use soroban_sdk::{
+    contractevent, contracttype, symbol_short, Address, BytesN, Env, String, Symbol,
+};
 
 const AUDIT_LATEST_HASH: Symbol = symbol_short!("AUD_HASH");
 const AUDIT_SEQUENCE: Symbol = symbol_short!("AUD_SEQ");
 
 pub struct AuditManager;
+
+#[contractevent(topics = ["AUDIT"], data_format = "single-value")]
+struct AuditLog {
+    #[topic]
+    actor: Address,
+    data: AuditLogEvent,
+}
 
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -88,9 +97,10 @@ impl AuditManager {
             prev_hash: BytesN::from_array(env, &prev_hash_bytes),
             entry_hash: BytesN::from_array(env, &entry_hash),
         };
-
-        #[allow(deprecated)]
-        env.events()
-            .publish((symbol_short!("AUDIT"), actor), event_data);
+        AuditLog {
+            actor,
+            data: event_data,
+        }
+        .publish(env);
     }
 }

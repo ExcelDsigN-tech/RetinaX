@@ -2,12 +2,21 @@ extern crate alloc;
 use alloc::vec::Vec;
 use audit::merkle_log::hash_leaf;
 use audit::types::LogSegmentId;
-use soroban_sdk::{contracttype, symbol_short, Address, BytesN, Env, String, Symbol};
+use soroban_sdk::{
+    contractevent, contracttype, symbol_short, Address, BytesN, Env, String, Symbol,
+};
 
 const AUDIT_LATEST_HASH: Symbol = symbol_short!("AUD_HASH");
 const AUDIT_SEQUENCE: Symbol = symbol_short!("AUD_SEQ");
 
 pub struct AuditManager;
+
+#[contractevent(topics = ["AUDIT"], data_format = "single-value")]
+struct AuditLog {
+    #[topic]
+    actor: Address,
+    data: AuditLogEvent,
+}
 
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -24,7 +33,6 @@ pub struct AuditLogEvent {
 
 impl AuditManager {
     /// Logs a tamper-evident audit event for the vision records contract.
-    #[allow(deprecated)]
     pub fn log_event(env: &Env, actor: Address, action: &str, target: String, result: &str) {
         let mut sequence: u64 = env.storage().persistent().get(&AUDIT_SEQUENCE).unwrap_or(0);
         sequence += 1;
@@ -83,9 +91,11 @@ impl AuditManager {
             prev_hash: BytesN::from_array(env, &prev_hash_bytes),
             entry_hash: BytesN::from_array(env, &entry_hash),
         };
-
-        env.events()
-            .publish((symbol_short!("AUDIT"), actor), event_data);
+        AuditLog {
+            actor,
+            data: event_data,
+        }
+        .publish(env);
     }
 }
 
@@ -163,7 +173,7 @@ pub enum AccessResult {
 pub struct AuditEntry {
     pub id: u64,
     pub timestamp: u64,
-    pub actor: Address,         // Who performed the action
+    pub actor: Address, // Who performed the action
     /// Patient whose record was accessed. `None` when no patient is known,
     /// e.g. a read of a record ID that does not exist.
     pub patient: Option<Address>,

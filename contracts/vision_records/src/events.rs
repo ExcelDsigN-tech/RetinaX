@@ -1,12 +1,10 @@
-#![allow(deprecated)] // events().publish migration tracked separately
-
 use crate::appointment::AppointmentType;
 use crate::audit::{AccessAction, AccessResult, AuditEntry};
 use crate::circuit_breaker::PauseScope;
 use crate::emergency::EmergencyCondition;
 use crate::errors::{ErrorCategory, ErrorContext, ErrorSeverity};
 use crate::{AccessLevel, RecordType, Role, VerificationStatus};
-use soroban_sdk::{symbol_short, Address, BytesN, Env, String, Symbol, Vec};
+use soroban_sdk::{contractevent, symbol_short, Address, BytesN, Env, String, Symbol, Vec};
 
 /// Event published when the contract is initialized.
 #[soroban_sdk::contracttype]
@@ -183,56 +181,107 @@ pub struct AccessViolationEvent {
     pub timestamp: u64,
 }
 
+#[contractevent(topics = ["ADM_PROP"], data_format = "single-value")]
+struct AdminTransferProposed {
+    #[topic]
+    current_admin: Address,
+    data: AdminTransferProposedEvent,
+}
+
 pub fn publish_admin_transfer_proposed(env: &Env, current_admin: Address, proposed_admin: Address) {
-    let topics = (symbol_short!("ADM_PROP"), current_admin.clone());
-    let data = AdminTransferProposedEvent {
-        current_admin,
-        proposed_admin,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    AdminTransferProposed {
+        current_admin: current_admin.clone(),
+        data: AdminTransferProposedEvent {
+            current_admin,
+            proposed_admin,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["ADM_ACPT"], data_format = "single-value")]
+struct AdminTransferAccepted {
+    #[topic]
+    new_admin: Address,
+    data: AdminTransferAcceptedEvent,
 }
 
 pub fn publish_admin_transfer_accepted(env: &Env, old_admin: Address, new_admin: Address) {
-    let topics = (symbol_short!("ADM_ACPT"), new_admin.clone());
-    let data = AdminTransferAcceptedEvent {
-        old_admin,
-        new_admin,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    AdminTransferAccepted {
+        new_admin: new_admin.clone(),
+        data: AdminTransferAcceptedEvent {
+            old_admin,
+            new_admin,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["ADM_CNCL"], data_format = "single-value")]
+struct AdminTransferCancelled {
+    #[topic]
+    admin: Address,
+    data: AdminTransferCancelledEvent,
 }
 
 pub fn publish_admin_transfer_cancelled(env: &Env, admin: Address, cancelled_proposed: Address) {
-    let topics = (symbol_short!("ADM_CNCL"), admin.clone());
-    let data = AdminTransferCancelledEvent {
-        admin,
-        cancelled_proposed,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    AdminTransferCancelled {
+        admin: admin.clone(),
+        data: AdminTransferCancelledEvent {
+            admin,
+            cancelled_proposed,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["INIT"], data_format = "single-value")]
+struct Initialized {
+    data: InitializedEvent,
 }
 
 pub fn publish_initialized(env: &Env, admin: Address) {
-    let topics = (symbol_short!("INIT"),);
-    let data = InitializedEvent {
-        admin,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    Initialized {
+        data: InitializedEvent {
+            admin,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["USR_REG"], data_format = "single-value")]
+struct UserRegistered {
+    #[topic]
+    user: Address,
+    data: UserRegisteredEvent,
 }
 
 /// Publishes an event when a new user is registered.
 /// This event includes the user address, role, name, and registration timestamp.
 pub fn publish_user_registered(env: &Env, user: Address, role: Role, name: String) {
-    let topics = (symbol_short!("USR_REG"), user.clone());
-    let data = UserRegisteredEvent {
-        user,
-        role,
-        name,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    UserRegistered {
+        user: user.clone(),
+        data: UserRegisteredEvent {
+            user,
+            role,
+            name,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["REC_ADD"], data_format = "single-value")]
+struct RecordAdded {
+    #[topic]
+    patient: Address,
+    #[topic]
+    provider: Address,
+    data: RecordAddedEvent,
 }
 
 /// Publishes an event when a new vision record is added.
@@ -244,15 +293,27 @@ pub fn publish_record_added(
     provider: Address,
     record_type: RecordType,
 ) {
-    let topics = (symbol_short!("REC_ADD"), patient.clone(), provider.clone());
-    let data = RecordAddedEvent {
-        record_id,
-        patient,
-        provider,
-        record_type,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    RecordAdded {
+        patient: patient.clone(),
+        provider: provider.clone(),
+        data: RecordAddedEvent {
+            record_id,
+            patient,
+            provider,
+            record_type,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["ACC_GRT"], data_format = "single-value")]
+struct AccessGranted {
+    #[topic]
+    patient: Address,
+    #[topic]
+    grantee: Address,
+    data: AccessGrantedEvent,
 }
 
 /// Publishes an event when access is granted to a record.
@@ -265,16 +326,30 @@ pub fn publish_access_granted(
     duration_seconds: u64,
     expires_at: u64,
 ) {
-    let topics = (symbol_short!("ACC_GRT"), patient.clone(), grantee.clone());
-    let data = AccessGrantedEvent {
-        patient,
-        grantee,
-        level,
-        duration_seconds,
-        expires_at,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    AccessGranted {
+        patient: patient.clone(),
+        grantee: grantee.clone(),
+        data: AccessGrantedEvent {
+            patient,
+            grantee,
+            level,
+            duration_seconds,
+            expires_at,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["REC_GRT"], data_format = "single-value")]
+struct RecordAccessGranted {
+    #[topic]
+    patient: Address,
+    #[topic]
+    grantee: Address,
+    #[topic]
+    record_id: u64,
+    data: RecordAccessGrantedEvent,
 }
 
 pub fn publish_record_access_granted(
@@ -286,22 +361,21 @@ pub fn publish_record_access_granted(
     duration_seconds: u64,
     expires_at: u64,
 ) {
-    let topics = (
-        symbol_short!("REC_GRT"),
-        patient.clone(),
-        grantee.clone(),
+    RecordAccessGranted {
+        patient: patient.clone(),
+        grantee: grantee.clone(),
         record_id,
-    );
-    let data = RecordAccessGrantedEvent {
-        patient,
-        grantee,
-        record_id,
-        level,
-        duration_seconds,
-        expires_at,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+        data: RecordAccessGrantedEvent {
+            patient,
+            grantee,
+            record_id,
+            level,
+            duration_seconds,
+            expires_at,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
 }
 
 /// Publishes an event when access to a record is revoked.
@@ -327,6 +401,15 @@ pub struct RecordRestoredEvent {
     pub timestamp: u64,
 }
 
+#[contractevent(topics = ["REC_ARCH"], data_format = "single-value")]
+struct RecordArchived {
+    #[topic]
+    patient: Address,
+    #[topic]
+    record_id: u64,
+    data: RecordArchivedEvent,
+}
+
 pub fn publish_record_archived(
     env: &Env,
     record_id: u64,
@@ -334,36 +417,74 @@ pub fn publish_record_archived(
     actor: Address,
     reason: String,
 ) {
-    let topics = (symbol_short!("REC_ARCH"), patient.clone(), record_id);
-    let data = RecordArchivedEvent {
+    RecordArchived {
+        patient: patient.clone(),
         record_id,
-        patient,
-        actor,
-        reason,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+        data: RecordArchivedEvent {
+            record_id,
+            patient,
+            actor,
+            reason,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["REC_REST"], data_format = "single-value")]
+struct RecordRestored {
+    #[topic]
+    patient: Address,
+    #[topic]
+    record_id: u64,
+    data: RecordRestoredEvent,
 }
 
 pub fn publish_record_restored(env: &Env, record_id: u64, patient: Address, actor: Address) {
-    let topics = (symbol_short!("REC_REST"), patient.clone(), record_id);
-    let data = RecordRestoredEvent {
+    RecordRestored {
+        patient: patient.clone(),
         record_id,
-        patient,
-        actor,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+        data: RecordRestoredEvent {
+            record_id,
+            patient,
+            actor,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["ACC_REV"], data_format = "single-value")]
+struct AccessRevoked {
+    #[topic]
+    patient: Address,
+    #[topic]
+    grantee: Address,
+    data: AccessRevokedEvent,
 }
 
 pub fn publish_access_revoked(env: &Env, patient: Address, grantee: Address) {
-    let topics = (symbol_short!("ACC_REV"), patient.clone(), grantee.clone());
-    let data = AccessRevokedEvent {
-        patient,
-        grantee,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    AccessRevoked {
+        patient: patient.clone(),
+        grantee: grantee.clone(),
+        data: AccessRevokedEvent {
+            patient,
+            grantee,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["CASC_REV"], data_format = "single-value")]
+struct CascadingRevocation {
+    #[topic]
+    patient: Address,
+    #[topic]
+    revoked_grantee: Address,
+    #[topic]
+    delegatee: Address,
+    data: CascadingRevocationEvent,
 }
 
 pub fn publish_cascading_revocation(
@@ -373,50 +494,79 @@ pub fn publish_cascading_revocation(
     delegatee: Address,
     is_scoped: bool,
 ) {
-    let topics = (
-        symbol_short!("CASC_REV"),
-        patient.clone(),
-        revoked_grantee.clone(),
-        delegatee.clone(),
-    );
-    let data = CascadingRevocationEvent {
-        patient,
-        revoked_grantee,
-        delegatee,
-        is_scoped,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    CascadingRevocation {
+        patient: patient.clone(),
+        revoked_grantee: revoked_grantee.clone(),
+        delegatee: delegatee.clone(),
+        data: CascadingRevocationEvent {
+            patient,
+            revoked_grantee,
+            delegatee,
+            is_scoped,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["BATCH_R"], data_format = "single-value")]
+struct BatchRecordsAdded {
+    #[topic]
+    provider: Address,
+    data: BatchRecordsAddedEvent,
 }
 
 pub fn publish_batch_records_added(env: &Env, provider: Address, count: u32) {
-    let topics = (symbol_short!("BATCH_R"), provider.clone());
-    let data = BatchRecordsAddedEvent {
-        provider,
-        count,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    BatchRecordsAdded {
+        provider: provider.clone(),
+        data: BatchRecordsAddedEvent {
+            provider,
+            count,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["PAUSE"], data_format = "single-value")]
+struct ContractPaused {
+    data: ContractPausedEvent,
 }
 
 pub fn publish_contract_paused(env: &Env, caller: Address, scope: PauseScope) {
-    let topics = (symbol_short!("PAUSE"),);
-    let data = ContractPausedEvent {
-        caller,
-        scope,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    ContractPaused {
+        data: ContractPausedEvent {
+            caller,
+            scope,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["RESUME"], data_format = "single-value")]
+struct ContractResumed {
+    data: ContractResumedEvent,
 }
 
 pub fn publish_contract_resumed(env: &Env, caller: Address, scope: PauseScope) {
-    let topics = (symbol_short!("RESUME"),);
-    let data = ContractResumedEvent {
-        caller,
-        scope,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    ContractResumed {
+        data: ContractResumedEvent {
+            caller,
+            scope,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["ACC_VIOL"], data_format = "single-value")]
+struct AccessViolation {
+    #[topic]
+    caller: Address,
+    #[topic]
+    action: String,
+    data: AccessViolationEvent,
 }
 
 pub fn publish_access_violation(
@@ -425,25 +575,40 @@ pub fn publish_access_violation(
     action: String,
     required_permission: String,
 ) {
-    let topics = (symbol_short!("ACC_VIOL"), caller.clone(), action.clone());
-    let data = AccessViolationEvent {
-        caller,
-        action,
-        required_permission,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    AccessViolation {
+        caller: caller.clone(),
+        action: action.clone(),
+        data: AccessViolationEvent {
+            caller,
+            action,
+            required_permission,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["ACC_EXP"], data_format = "single-value")]
+struct AccessExpired {
+    #[topic]
+    patient: Address,
+    #[topic]
+    grantee: Address,
+    data: AccessExpiredEvent,
 }
 
 pub fn publish_access_expired(env: &Env, patient: Address, grantee: Address, expired_at: u64) {
-    let topics = (symbol_short!("ACC_EXP"), patient.clone(), grantee.clone());
-    let data = AccessExpiredEvent {
-        patient,
-        grantee,
-        expired_at,
-        purged_at: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    AccessExpired {
+        patient: patient.clone(),
+        grantee: grantee.clone(),
+        data: AccessExpiredEvent {
+            patient,
+            grantee,
+            expired_at,
+            purged_at: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
 }
 /// Event published when a new provider is registered.
 #[soroban_sdk::contracttype]
@@ -516,17 +681,35 @@ pub struct ProviderUpdatedEvent {
     pub timestamp: u64,
 }
 
+#[contractevent(topics = ["PROV_REG"], data_format = "single-value")]
+struct ProviderRegistered {
+    #[topic]
+    provider: Address,
+    data: ProviderRegisteredEvent,
+}
+
 /// Publishes an event when a new provider is registered.
 /// This event includes the provider address, name, provider ID, and registration timestamp.
 pub fn publish_provider_registered(env: &Env, provider: Address, name: String, provider_id: u64) {
-    let topics = (symbol_short!("PROV_REG"), provider.clone());
-    let data = ProviderRegisteredEvent {
-        provider,
-        name,
-        provider_id,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    ProviderRegistered {
+        provider: provider.clone(),
+        data: ProviderRegisteredEvent {
+            provider,
+            name,
+            provider_id,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["PROV_VER"], data_format = "single-value")]
+struct ProviderVerified {
+    #[topic]
+    provider: Address,
+    #[topic]
+    verifier: Address,
+    data: ProviderVerifiedEvent,
 }
 
 /// Publishes an event when a provider's verification status is updated.
@@ -537,63 +720,113 @@ pub fn publish_provider_verified(
     verifier: Address,
     status: VerificationStatus,
 ) {
-    let topics = (
-        symbol_short!("PROV_VER"),
-        provider.clone(),
-        verifier.clone(),
-    );
-    let data = ProviderVerifiedEvent {
-        provider,
-        verifier,
-        status,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    ProviderVerified {
+        provider: provider.clone(),
+        verifier: verifier.clone(),
+        data: ProviderVerifiedEvent {
+            provider,
+            verifier,
+            status,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["PROV_UPD"], data_format = "single-value")]
+struct ProviderUpdated {
+    #[topic]
+    provider: Address,
+    data: ProviderUpdatedEvent,
 }
 
 /// Publishes an event when a provider's profile is updated.
 pub fn publish_provider_updated(env: &Env, provider: Address) {
-    let topics = (symbol_short!("PROV_UPD"), provider.clone());
-    let data = ProviderUpdatedEvent {
-        provider,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    ProviderUpdated {
+        provider: provider.clone(),
+        data: ProviderUpdatedEvent {
+            provider,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["BATCH_A"], data_format = "single-value")]
+struct BatchAccessGranted {
+    #[topic]
+    patient: Address,
+    data: BatchAccessGrantedEvent,
 }
 
 pub fn publish_batch_access_granted(env: &Env, patient: Address, count: u32) {
-    let topics = (symbol_short!("BATCH_A"), patient.clone());
-    let data = BatchAccessGrantedEvent {
-        patient,
-        count,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    BatchAccessGranted {
+        patient: patient.clone(),
+        data: BatchAccessGrantedEvent {
+            patient,
+            count,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["EXAM_ADD"], data_format = "single-value")]
+struct ExaminationAdded {
+    #[topic]
+    record_id: u64,
+    #[topic]
+    provider: Address,
+    data: ExaminationAddedEvent,
 }
 
 /// Publishes a detailed event when an examination is added.
 /// This event includes the record ID, provider, patient, and timestamp.
 pub fn publish_examination_added(env: &Env, record_id: u64, provider: Address, patient: Address) {
-    let topics = (symbol_short!("EXAM_ADD"), record_id, provider.clone());
-    let data = ExaminationAddedEvent {
+    ExaminationAdded {
         record_id,
-        provider,
-        patient,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+        provider: provider.clone(),
+        data: ExaminationAddedEvent {
+            record_id,
+            provider,
+            patient,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["EXAM_UPD"], data_format = "single-value")]
+struct ExaminationUpdated {
+    #[topic]
+    record_id: u64,
+    #[topic]
+    provider: Address,
+    data: ExaminationUpdatedEvent,
 }
 
 /// Publishes an event when an examination is updated.
 pub fn publish_examination_updated(env: &Env, record_id: u64, provider: Address, outcome: Symbol) {
-    let topics = (symbol_short!("EXAM_UPD"), record_id, provider.clone());
-    let data = ExaminationUpdatedEvent {
+    ExaminationUpdated {
         record_id,
-        provider,
-        outcome,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+        provider: provider.clone(),
+        data: ExaminationUpdatedEvent {
+            record_id,
+            provider,
+            outcome,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["AMENDED"], data_format = "single-value")]
+struct ExaminationAmended {
+    #[topic]
+    record_id: u64,
+    #[topic]
+    version: u64,
+    data: ExaminationAmendedEvent,
 }
 
 pub fn publish_examination_amended(
@@ -604,16 +837,28 @@ pub fn publish_examination_amended(
     hash: BytesN<32>,
     previous_hash: BytesN<32>,
 ) {
-    let topics = (symbol_short!("AMENDED"), record_id, version);
-    let data = ExaminationAmendedEvent {
+    ExaminationAmended {
         record_id,
-        provider,
         version,
-        hash,
-        previous_hash,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+        data: ExaminationAmendedEvent {
+            record_id,
+            provider,
+            version,
+            hash,
+            previous_hash,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["EXAM_TRN"], data_format = "single-value")]
+struct ExaminationStateTransitioned {
+    #[topic]
+    record_id: u64,
+    #[topic]
+    actor: Address,
+    data: ExaminationStateTransitionedEvent,
 }
 
 /// Publishes an event when an examination undergoes a state transition.
@@ -624,15 +869,18 @@ pub fn publish_examination_state_transitioned(
     from_state: Symbol,
     to_state: Symbol,
 ) {
-    let topics = (symbol_short!("EXAM_TRN"), record_id, actor.clone());
-    let data = ExaminationStateTransitionedEvent {
+    ExaminationStateTransitioned {
         record_id,
-        actor,
-        from_state,
-        to_state,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+        actor: actor.clone(),
+        data: ExaminationStateTransitionedEvent {
+            record_id,
+            actor,
+            from_state,
+            to_state,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
 }
 
 /// Event published when access is granted via meta-transaction.
@@ -648,6 +896,15 @@ pub struct MetaAccessGrantedEvent {
     pub timestamp: u64,
 }
 
+#[contractevent(topics = ["META_GRT"], data_format = "single-value")]
+struct MetaAccessGranted {
+    #[topic]
+    patient: Address,
+    #[topic]
+    grantee: Address,
+    data: MetaAccessGrantedEvent,
+}
+
 /// Publishes an event when access is granted via meta-transaction.
 pub fn publish_meta_access_granted(
     env: &Env,
@@ -658,17 +915,20 @@ pub fn publish_meta_access_granted(
     expires_at: u64,
     nonce: u64,
 ) {
-    let topics = (symbol_short!("META_GRT"), patient.clone(), grantee.clone());
-    let data = MetaAccessGrantedEvent {
-        patient,
-        grantee,
-        level,
-        relayer,
-        expires_at,
-        nonce,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    MetaAccessGranted {
+        patient: patient.clone(),
+        grantee: grantee.clone(),
+        data: MetaAccessGrantedEvent {
+            patient,
+            grantee,
+            level,
+            relayer,
+            expires_at,
+            nonce,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
 }
 
 /// Event published when consent is granted by a patient.
@@ -717,6 +977,15 @@ pub struct ConsentUpdatedEvent {
     pub timestamp: u64,
 }
 
+#[contractevent(topics = ["CST_GRT"], data_format = "single-value")]
+struct ConsentGranted {
+    #[topic]
+    patient: Address,
+    #[topic]
+    grantee: Address,
+    data: ConsentGrantedEvent,
+}
+
 /// Publishes a detailed event when consent is granted.
 pub fn publish_consent_granted(
     env: &Env,
@@ -727,29 +996,53 @@ pub fn publish_consent_granted(
     expires_at: u64,
     duration_seconds: u64,
 ) {
-    let topics = (symbol_short!("CST_GRT"), patient.clone(), grantee.clone());
-    let data = ConsentGrantedEvent {
-        patient,
-        grantee,
-        consent_type,
-        granted_at,
-        expires_at,
-        duration_seconds,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    ConsentGranted {
+        patient: patient.clone(),
+        grantee: grantee.clone(),
+        data: ConsentGrantedEvent {
+            patient,
+            grantee,
+            consent_type,
+            granted_at,
+            expires_at,
+            duration_seconds,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["CST_REV"], data_format = "single-value")]
+struct ConsentRevoked {
+    #[topic]
+    patient: Address,
+    #[topic]
+    grantee: Address,
+    data: ConsentRevokedEvent,
 }
 
 /// Publishes a detailed event when consent is revoked.
 pub fn publish_consent_revoked(env: &Env, patient: Address, grantee: Address, revoked_at: u64) {
-    let topics = (symbol_short!("CST_REV"), patient.clone(), grantee.clone());
-    let data = ConsentRevokedEvent {
-        patient,
-        grantee,
-        revoked_at,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    ConsentRevoked {
+        patient: patient.clone(),
+        grantee: grantee.clone(),
+        data: ConsentRevokedEvent {
+            patient,
+            grantee,
+            revoked_at,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["CST_EXP"], data_format = "single-value")]
+struct ConsentExpired {
+    #[topic]
+    patient: Address,
+    #[topic]
+    grantee: Address,
+    data: ConsentExpiredEvent,
 }
 
 /// Publishes a detailed event when consent expires.
@@ -760,15 +1053,27 @@ pub fn publish_consent_expired(
     consent_type: crate::ConsentType,
     expired_at: u64,
 ) {
-    let topics = (symbol_short!("CST_EXP"), patient.clone(), grantee.clone());
-    let data = ConsentExpiredEvent {
-        patient,
-        grantee,
-        consent_type,
-        expired_at,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    ConsentExpired {
+        patient: patient.clone(),
+        grantee: grantee.clone(),
+        data: ConsentExpiredEvent {
+            patient,
+            grantee,
+            consent_type,
+            expired_at,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["CST_UPD"], data_format = "single-value")]
+struct ConsentUpdated {
+    #[topic]
+    patient: Address,
+    #[topic]
+    grantee: Address,
+    data: ConsentUpdatedEvent,
 }
 
 /// Publishes a detailed event when consent is updated.
@@ -780,16 +1085,19 @@ pub fn publish_consent_updated(
     old_expires_at: u64,
     new_expires_at: u64,
 ) {
-    let topics = (symbol_short!("CST_UPD"), patient.clone(), grantee.clone());
-    let data = ConsentUpdatedEvent {
-        patient,
-        grantee,
-        consent_type,
-        old_expires_at,
-        new_expires_at,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    ConsentUpdated {
+        patient: patient.clone(),
+        grantee: grantee.clone(),
+        data: ConsentUpdatedEvent {
+            patient,
+            grantee,
+            consent_type,
+            old_expires_at,
+            new_expires_at,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
 }
 
 /// Event published when a patient profile is created.
@@ -808,22 +1116,40 @@ pub struct ProfileUpdatedEvent {
     pub timestamp: u64,
 }
 
+#[contractevent(topics = ["PROF_CRT"], data_format = "single-value")]
+struct ProfileCreated {
+    #[topic]
+    patient: Address,
+    data: ProfileCreatedEvent,
+}
+
 pub fn publish_profile_created(env: &Env, patient: Address) {
-    let topics = (symbol_short!("PROF_CRT"), patient.clone());
-    let data = ProfileCreatedEvent {
-        patient,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    ProfileCreated {
+        patient: patient.clone(),
+        data: ProfileCreatedEvent {
+            patient,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["PROF_UPD"], data_format = "single-value")]
+struct ProfileUpdated {
+    #[topic]
+    patient: Address,
+    data: ProfileUpdatedEvent,
 }
 
 pub fn publish_profile_updated(env: &Env, patient: Address) {
-    let topics = (symbol_short!("PROF_UPD"), patient.clone());
-    let data = ProfileUpdatedEvent {
-        patient,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    ProfileUpdated {
+        patient: patient.clone(),
+        data: ProfileUpdatedEvent {
+            patient,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
 }
 
 /// Event published when an error occurs.
@@ -841,25 +1167,33 @@ pub struct ErrorEvent {
     pub timestamp: u64,
 }
 
+#[contractevent(topics = ["ERROR"], data_format = "single-value")]
+struct Error {
+    #[topic]
+    category: ErrorCategory,
+    #[topic]
+    severity: ErrorSeverity,
+    data: ErrorEvent,
+}
+
 /// Publishes an error event for monitoring and indexing.
 /// This event includes error code, category, severity, message, user, resource ID, retryable flag, and timestamp.
 pub fn publish_error(env: &Env, error_code: u32, context: ErrorContext) {
-    let topics = (
-        symbol_short!("ERROR"),
-        context.category.clone(),
-        context.severity.clone(),
-    );
-    let data = ErrorEvent {
-        error_code,
-        category: context.category,
-        severity: context.severity,
-        message: context.message,
-        user: context.user,
-        resource_id: context.resource_id,
-        retryable: context.retryable,
-        timestamp: context.timestamp,
-    };
-    env.events().publish(topics, data);
+    Error {
+        category: context.category.clone(),
+        severity: context.severity.clone(),
+        data: ErrorEvent {
+            error_code,
+            category: context.category,
+            severity: context.severity,
+            message: context.message,
+            user: context.user,
+            resource_id: context.resource_id,
+            retryable: context.retryable,
+            timestamp: context.timestamp,
+        },
+    }
+    .publish(env);
 }
 
 /// Event published when emergency access is granted.
@@ -935,6 +1269,15 @@ pub struct InsuranceClearedEvent {
     pub timestamp: u64,
 }
 
+#[contractevent(topics = ["EMRG_GRT"], data_format = "single-value")]
+struct EmergencyAccessGranted {
+    #[topic]
+    patient: Address,
+    #[topic]
+    requester: Address,
+    data: EmergencyAccessGrantedEvent,
+}
+
 /// Publishes an event when emergency access is granted.
 pub fn publish_emergency_access_granted(
     env: &Env,
@@ -944,20 +1287,28 @@ pub fn publish_emergency_access_granted(
     condition: EmergencyCondition,
     expires_at: u64,
 ) {
-    let topics = (
-        symbol_short!("EMRG_GRT"),
-        patient.clone(),
-        requester.clone(),
-    );
-    let data = EmergencyAccessGrantedEvent {
-        access_id,
-        patient,
-        requester,
-        condition,
-        expires_at,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    EmergencyAccessGranted {
+        patient: patient.clone(),
+        requester: requester.clone(),
+        data: EmergencyAccessGrantedEvent {
+            access_id,
+            patient,
+            requester,
+            condition,
+            expires_at,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["EMRG_REV"], data_format = "single-value")]
+struct EmergencyAccessRevoked {
+    #[topic]
+    patient: Address,
+    #[topic]
+    revoker: Address,
+    data: EmergencyAccessRevokedEvent,
 }
 
 /// Publishes an event when emergency access is revoked.
@@ -967,14 +1318,26 @@ pub fn publish_emergency_access_revoked(
     patient: Address,
     revoker: Address,
 ) {
-    let topics = (symbol_short!("EMRG_REV"), patient.clone(), revoker.clone());
-    let data = EmergencyAccessRevokedEvent {
-        access_id,
-        patient,
-        revoker,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    EmergencyAccessRevoked {
+        patient: patient.clone(),
+        revoker: revoker.clone(),
+        data: EmergencyAccessRevokedEvent {
+            access_id,
+            patient,
+            revoker,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["EMRG_NOT"], data_format = "single-value")]
+struct EmergencyContactNotified {
+    #[topic]
+    patient: Address,
+    #[topic]
+    contact: Address,
+    data: EmergencyContactNotifiedEvent,
 }
 
 /// Publishes an event when an emergency contact is notified.
@@ -984,14 +1347,26 @@ pub fn publish_emergency_contact_notified(
     patient: Address,
     contact: Address,
 ) {
-    let topics = (symbol_short!("EMRG_NOT"), patient.clone(), contact.clone());
-    let data = EmergencyContactNotifiedEvent {
-        access_id,
-        patient,
-        contact,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    EmergencyContactNotified {
+        patient: patient.clone(),
+        contact: contact.clone(),
+        data: EmergencyContactNotifiedEvent {
+            access_id,
+            patient,
+            contact,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["EMRG_USE"], data_format = "single-value")]
+struct EmergencyAccessUsed {
+    #[topic]
+    patient: Address,
+    #[topic]
+    requester: Address,
+    data: EmergencyAccessUsedEvent,
 }
 
 /// Publishes an event when emergency access is used to access records.
@@ -1002,30 +1377,47 @@ pub fn publish_emergency_access_used(
     requester: Address,
     record_id: Option<u64>,
 ) {
-    let topics = (
-        symbol_short!("EMRG_USE"),
-        patient.clone(),
-        requester.clone(),
-    );
-    let data = EmergencyAccessUsedEvent {
-        access_id,
-        patient,
-        requester,
-        record_id,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    EmergencyAccessUsed {
+        patient: patient.clone(),
+        requester: requester.clone(),
+        data: EmergencyAccessUsedEvent {
+            access_id,
+            patient,
+            requester,
+            record_id,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["EMRG_EXP"], data_format = "single-value")]
+struct EmergencyAccessExpired {
+    #[topic]
+    patient: Address,
+    data: EmergencyAccessExpiredEvent,
 }
 
 /// Publishes an event when an emergency access grant passes its expiration time.
 pub fn publish_emergency_access_expired(env: &Env, access_id: u64, patient: Address) {
-    let topics = (symbol_short!("EMRG_EXP"), patient.clone());
-    let data = EmergencyAccessExpiredEvent {
-        access_id,
-        patient,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    EmergencyAccessExpired {
+        patient: patient.clone(),
+        data: EmergencyAccessExpiredEvent {
+            access_id,
+            patient,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["INS_UPD"], data_format = "single-value")]
+struct InsuranceUpdated {
+    #[topic]
+    patient: Address,
+    #[topic]
+    caller: Address,
+    data: InsuranceUpdatedEvent,
 }
 
 /// Publishes an event when patient insurance information is updated.
@@ -1037,27 +1429,42 @@ pub fn publish_insurance_updated(
     policy_id_hash: String,
     group_id_hash: String,
 ) {
-    let topics = (symbol_short!("INS_UPD"), patient.clone(), caller.clone());
-    let data = InsuranceUpdatedEvent {
-        patient,
-        caller,
-        provider_hash,
-        policy_id_hash,
-        group_id_hash,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    InsuranceUpdated {
+        patient: patient.clone(),
+        caller: caller.clone(),
+        data: InsuranceUpdatedEvent {
+            patient,
+            caller,
+            provider_hash,
+            policy_id_hash,
+            group_id_hash,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["INS_CLR"], data_format = "single-value")]
+struct InsuranceCleared {
+    #[topic]
+    patient: Address,
+    #[topic]
+    caller: Address,
+    data: InsuranceClearedEvent,
 }
 
 /// Publishes an event when patient insurance information is cleared or removed.
 pub fn publish_insurance_cleared(env: &Env, patient: Address, caller: Address) {
-    let topics = (symbol_short!("INS_CLR"), patient.clone(), caller.clone());
-    let data = InsuranceClearedEvent {
-        patient,
-        caller,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    InsuranceCleared {
+        patient: patient.clone(),
+        caller: caller.clone(),
+        data: InsuranceClearedEvent {
+            patient,
+            caller,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
 }
 
 /// Event published when an appointment is created/scheduled.
@@ -1140,6 +1547,15 @@ pub struct AppointmentVerifiedEvent {
     pub timestamp: u64,
 }
 
+#[contractevent(topics = ["APPT_SCH"], data_format = "single-value")]
+struct AppointmentScheduled {
+    #[topic]
+    patient: Address,
+    #[topic]
+    provider: Address,
+    data: AppointmentScheduledEvent,
+}
+
 /// Publishes an event when an appointment is scheduled.
 pub fn publish_appointment_scheduled(
     env: &Env,
@@ -1149,16 +1565,28 @@ pub fn publish_appointment_scheduled(
     appointment_type: AppointmentType,
     scheduled_at: u64,
 ) {
-    let topics = (symbol_short!("APPT_SCH"), patient.clone(), provider.clone());
-    let data = AppointmentScheduledEvent {
-        appointment_id,
-        patient,
-        provider,
-        appointment_type,
-        scheduled_at,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    AppointmentScheduled {
+        patient: patient.clone(),
+        provider: provider.clone(),
+        data: AppointmentScheduledEvent {
+            appointment_id,
+            patient,
+            provider,
+            appointment_type,
+            scheduled_at,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["APPT_CFM"], data_format = "single-value")]
+struct AppointmentConfirmed {
+    #[topic]
+    patient: Address,
+    #[topic]
+    provider: Address,
+    data: AppointmentConfirmedEvent,
 }
 
 /// Publishes an event when an appointment is confirmed.
@@ -1169,15 +1597,27 @@ pub fn publish_appointment_confirmed(
     provider: Address,
     confirmed_by: Address,
 ) {
-    let topics = (symbol_short!("APPT_CFM"), patient.clone(), provider.clone());
-    let data = AppointmentConfirmedEvent {
-        appointment_id,
-        patient,
-        provider,
-        confirmed_by,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    AppointmentConfirmed {
+        patient: patient.clone(),
+        provider: provider.clone(),
+        data: AppointmentConfirmedEvent {
+            appointment_id,
+            patient,
+            provider,
+            confirmed_by,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["APPT_CNL"], data_format = "single-value")]
+struct AppointmentCancelled {
+    #[topic]
+    patient: Address,
+    #[topic]
+    provider: Address,
+    data: AppointmentCancelledEvent,
 }
 
 /// Publishes an event when an appointment is cancelled.
@@ -1188,15 +1628,27 @@ pub fn publish_appointment_cancelled(
     provider: Address,
     cancelled_by: Address,
 ) {
-    let topics = (symbol_short!("APPT_CNL"), patient.clone(), provider.clone());
-    let data = AppointmentCancelledEvent {
-        appointment_id,
-        patient,
-        provider,
-        cancelled_by,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    AppointmentCancelled {
+        patient: patient.clone(),
+        provider: provider.clone(),
+        data: AppointmentCancelledEvent {
+            appointment_id,
+            patient,
+            provider,
+            cancelled_by,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["APPT_RSCH"], data_format = "single-value")]
+struct AppointmentRescheduled {
+    #[topic]
+    patient: Address,
+    #[topic]
+    provider: Address,
+    data: AppointmentRescheduledEvent,
 }
 
 /// Publishes an event when an appointment is rescheduled.
@@ -1209,21 +1661,29 @@ pub fn publish_appointment_rescheduled(
     new_scheduled_at: u64,
     rescheduled_by: Address,
 ) {
-    let topics = (
-        symbol_short!("APPT_RSCH"),
-        patient.clone(),
-        provider.clone(),
-    );
-    let data = AppointmentRescheduledEvent {
-        appointment_id,
-        patient,
-        provider,
-        old_scheduled_at,
-        new_scheduled_at,
-        rescheduled_by,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    AppointmentRescheduled {
+        patient: patient.clone(),
+        provider: provider.clone(),
+        data: AppointmentRescheduledEvent {
+            appointment_id,
+            patient,
+            provider,
+            old_scheduled_at,
+            new_scheduled_at,
+            rescheduled_by,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["APPT_CMP"], data_format = "single-value")]
+struct AppointmentCompleted {
+    #[topic]
+    patient: Address,
+    #[topic]
+    provider: Address,
+    data: AppointmentCompletedEvent,
 }
 
 /// Publishes an event when an appointment is completed.
@@ -1234,15 +1694,27 @@ pub fn publish_appointment_completed(
     provider: Address,
     completed_by: Address,
 ) {
-    let topics = (symbol_short!("APPT_CMP"), patient.clone(), provider.clone());
-    let data = AppointmentCompletedEvent {
-        appointment_id,
-        patient,
-        provider,
-        completed_by,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    AppointmentCompleted {
+        patient: patient.clone(),
+        provider: provider.clone(),
+        data: AppointmentCompletedEvent {
+            appointment_id,
+            patient,
+            provider,
+            completed_by,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["APPT_RMD"], data_format = "single-value")]
+struct AppointmentReminder {
+    #[topic]
+    patient: Address,
+    #[topic]
+    provider: Address,
+    data: AppointmentReminderEvent,
 }
 
 /// Publishes an event when an appointment reminder is sent.
@@ -1253,15 +1725,27 @@ pub fn publish_appointment_reminder(
     provider: Address,
     scheduled_at: u64,
 ) {
-    let topics = (symbol_short!("APPT_RMD"), patient.clone(), provider.clone());
-    let data = AppointmentReminderEvent {
-        appointment_id,
-        patient,
-        provider,
-        scheduled_at,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    AppointmentReminder {
+        patient: patient.clone(),
+        provider: provider.clone(),
+        data: AppointmentReminderEvent {
+            appointment_id,
+            patient,
+            provider,
+            scheduled_at,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["APPT_VER"], data_format = "single-value")]
+struct AppointmentVerified {
+    #[topic]
+    patient: Address,
+    #[topic]
+    provider: Address,
+    data: AppointmentVerifiedEvent,
 }
 
 /// Publishes an event when an appointment is verified.
@@ -1272,15 +1756,18 @@ pub fn publish_appointment_verified(
     provider: Address,
     verifier: Address,
 ) {
-    let topics = (symbol_short!("APPT_VER"), patient.clone(), provider.clone());
-    let data = AppointmentVerifiedEvent {
-        appointment_id,
-        patient,
-        provider,
-        verifier,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    AppointmentVerified {
+        patient: patient.clone(),
+        provider: provider.clone(),
+        data: AppointmentVerifiedEvent {
+            appointment_id,
+            patient,
+            provider,
+            verifier,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
 }
 
 /// Event published when an audit log entry is created.
@@ -1297,24 +1784,32 @@ pub struct AuditLogEntryEvent {
     pub timestamp: u64,
 }
 
+#[contractevent(topics = ["AUDIT"], data_format = "single-value")]
+struct AuditLogEntry {
+    #[topic]
+    actor: Address,
+    #[topic]
+    patient: Option<Address>,
+    data: AuditLogEntryEvent,
+}
+
 /// Publishes an audit log entry event.
 pub fn publish_audit_log_entry(env: &Env, entry: &AuditEntry) {
-    let topics = (
-        symbol_short!("AUDIT"),
-        entry.actor.clone(),
-        entry.patient.clone(),
-    );
-    let data = AuditLogEntryEvent {
-        entry_id: entry.id,
+    AuditLogEntry {
         actor: entry.actor.clone(),
         patient: entry.patient.clone(),
-        record_id: entry.record_id,
-        action: entry.action.clone(),
-        result: entry.result.clone(),
-        reason: entry.reason.clone(),
-        timestamp: entry.timestamp,
-    };
-    env.events().publish(topics, data);
+        data: AuditLogEntryEvent {
+            entry_id: entry.id,
+            actor: entry.actor.clone(),
+            patient: entry.patient.clone(),
+            record_id: entry.record_id,
+            action: entry.action.clone(),
+            result: entry.result.clone(),
+            reason: entry.reason.clone(),
+            timestamp: entry.timestamp,
+        },
+    }
+    .publish(env);
 }
 
 /// Event published when rate limit is exceeded.
@@ -1350,6 +1845,15 @@ pub struct RateLimitBypassUpdatedEvent {
     pub timestamp: u64,
 }
 
+#[contractevent(topics = ["RL_EXCD"], data_format = "single-value")]
+struct RateLimitExceeded {
+    #[topic]
+    address: Address,
+    #[topic]
+    operation: String,
+    data: RateLimitExceededEvent,
+}
+
 /// Publishes a rate limit exceeded event.
 pub fn publish_rate_limit_exceeded(
     env: &Env,
@@ -1359,16 +1863,26 @@ pub fn publish_rate_limit_exceeded(
     max_requests: u32,
     reset_at: u64,
 ) {
-    let topics = (symbol_short!("RL_EXCD"), address.clone(), operation.clone());
-    let data = RateLimitExceededEvent {
+    RateLimitExceeded {
         address: address.clone(),
         operation: operation.clone(),
-        current_count,
-        max_requests,
-        reset_at,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+        data: RateLimitExceededEvent {
+            address: address.clone(),
+            operation: operation.clone(),
+            current_count,
+            max_requests,
+            reset_at,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["RL_CONFIG"], data_format = "single-value")]
+struct RateLimitConfigUpdated {
+    #[topic]
+    operation: String,
+    data: RateLimitConfigUpdatedEvent,
 }
 
 /// Publishes a rate limit configuration updated event.
@@ -1379,15 +1893,24 @@ pub fn publish_rate_limit_config_updated(
     window_seconds: u64,
     updated_by: Address,
 ) {
-    let topics = (symbol_short!("RL_CONFIG"), operation.clone());
-    let data = RateLimitConfigUpdatedEvent {
+    RateLimitConfigUpdated {
         operation: operation.clone(),
-        max_requests,
-        window_seconds,
-        updated_by: updated_by.clone(),
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+        data: RateLimitConfigUpdatedEvent {
+            operation: operation.clone(),
+            max_requests,
+            window_seconds,
+            updated_by: updated_by.clone(),
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["RL_BYPASS"], data_format = "single-value")]
+struct RateLimitBypassUpdated {
+    #[topic]
+    address: Address,
+    data: RateLimitBypassUpdatedEvent,
 }
 
 /// Publishes a rate limit bypass updated event.
@@ -1397,14 +1920,16 @@ pub fn publish_rate_limit_bypass_updated(
     bypass_enabled: bool,
     updated_by: Address,
 ) {
-    let topics = (symbol_short!("RL_BYPASS"), address.clone());
-    let data = RateLimitBypassUpdatedEvent {
+    RateLimitBypassUpdated {
         address: address.clone(),
-        bypass_enabled,
-        updated_by: updated_by.clone(),
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+        data: RateLimitBypassUpdatedEvent {
+            address: address.clone(),
+            bypass_enabled,
+            updated_by: updated_by.clone(),
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
 }
 
 /// Event published when an access policy is created.
@@ -1436,15 +1961,28 @@ pub struct SensitivitySetEvent {
     pub timestamp: u64,
 }
 
+#[contractevent(topics = ["POL_CRT"], data_format = "single-value")]
+struct PolicyCreated {
+    data: PolicyCreatedEvent,
+}
+
 /// Publishes an event when an access policy is created.
 pub fn publish_policy_created(env: &Env, policy_id: String, created_by: Address) {
-    let topics = (symbol_short!("POL_CRT"),);
-    let data = PolicyCreatedEvent {
-        policy_id,
-        created_by,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    PolicyCreated {
+        data: PolicyCreatedEvent {
+            policy_id,
+            created_by,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["CRED_SET"], data_format = "single-value")]
+struct CredentialSet {
+    #[topic]
+    user: Address,
+    data: CredentialSetEvent,
 }
 
 /// Publishes an event when a user credential is set.
@@ -1454,14 +1992,23 @@ pub fn publish_credential_set(
     credential: crate::CredentialType,
     set_by: Address,
 ) {
-    let topics = (symbol_short!("CRED_SET"), user.clone());
-    let data = CredentialSetEvent {
-        user,
-        credential,
-        set_by,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    CredentialSet {
+        user: user.clone(),
+        data: CredentialSetEvent {
+            user,
+            credential,
+            set_by,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["SENS_SET"], data_format = "single-value")]
+struct SensitivitySet {
+    #[topic]
+    record_id: u64,
+    data: SensitivitySetEvent,
 }
 
 /// Publishes an event when a record sensitivity level is set.
@@ -1471,14 +2018,16 @@ pub fn publish_sensitivity_set(
     sensitivity: crate::SensitivityLevel,
     set_by: Address,
 ) {
-    let topics = (symbol_short!("SENS_SET"), record_id);
-    let data = SensitivitySetEvent {
+    SensitivitySet {
         record_id,
-        sensitivity,
-        set_by,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+        data: SensitivitySetEvent {
+            record_id,
+            sensitivity,
+            set_by,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
 }
 
 /// Event published when a custom permission is granted to a user.
@@ -1532,6 +2081,13 @@ pub struct AclGroupMembershipEvent {
     pub timestamp: u64,
 }
 
+#[contractevent(topics = ["PERM_GRT"], data_format = "single-value")]
+struct PermissionGranted {
+    #[topic]
+    user: Address,
+    data: PermissionGrantedEvent,
+}
+
 /// Publishes an event when a custom permission is granted.
 pub fn publish_permission_granted(
     env: &Env,
@@ -1539,14 +2095,23 @@ pub fn publish_permission_granted(
     permission: crate::Permission,
     granted_by: Address,
 ) {
-    let topics = (symbol_short!("PERM_GRT"), user.clone());
-    let data = PermissionGrantedEvent {
-        user,
-        permission,
-        granted_by,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    PermissionGranted {
+        user: user.clone(),
+        data: PermissionGrantedEvent {
+            user,
+            permission,
+            granted_by,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["PERM_REV"], data_format = "single-value")]
+struct PermissionRevoked {
+    #[topic]
+    user: Address,
+    data: PermissionRevokedEvent,
 }
 
 /// Publishes an event when a custom permission is revoked.
@@ -1556,14 +2121,25 @@ pub fn publish_permission_revoked(
     permission: crate::Permission,
     revoked_by: Address,
 ) {
-    let topics = (symbol_short!("PERM_REV"), user.clone());
-    let data = PermissionRevokedEvent {
-        user,
-        permission,
-        revoked_by,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    PermissionRevoked {
+        user: user.clone(),
+        data: PermissionRevokedEvent {
+            user,
+            permission,
+            revoked_by,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["ROLE_DEL"], data_format = "single-value")]
+struct RoleDelegated {
+    #[topic]
+    delegator: Address,
+    #[topic]
+    delegatee: Address,
+    data: RoleDelegatedEvent,
 }
 
 /// Publishes an event when a role is delegated.
@@ -1574,19 +2150,25 @@ pub fn publish_role_delegated(
     role: Role,
     expires_at: u64,
 ) {
-    let topics = (
-        symbol_short!("ROLE_DEL"),
-        delegator.clone(),
-        delegatee.clone(),
-    );
-    let data = RoleDelegatedEvent {
-        delegator,
-        delegatee,
-        role,
-        expires_at,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    RoleDelegated {
+        delegator: delegator.clone(),
+        delegatee: delegatee.clone(),
+        data: RoleDelegatedEvent {
+            delegator,
+            delegatee,
+            role,
+            expires_at,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["GRP_CRT"], data_format = "single-value")]
+struct AclGroupCreated {
+    #[topic]
+    group_name: String,
+    data: AclGroupCreatedEvent,
 }
 
 /// Publishes an event when an ACL group is created or its permissions replaced.
@@ -1596,14 +2178,16 @@ pub fn publish_acl_group_created(
     permissions: Vec<crate::Permission>,
     created_by: Address,
 ) {
-    let topics = (symbol_short!("GRP_CRT"), group_name.clone());
-    let data = AclGroupCreatedEvent {
-        group_name,
-        permissions,
-        created_by,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    AclGroupCreated {
+        group_name: group_name.clone(),
+        data: AclGroupCreatedEvent {
+            group_name,
+            permissions,
+            created_by,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
 }
 
 /// Publishes an event when a user is added to an ACL group.
@@ -1626,6 +2210,17 @@ pub fn publish_acl_group_member_removed(
     publish_acl_group_membership(env, symbol_short!("GRP_REM"), user, group_name, changed_by);
 }
 
+#[contractevent(topics = [], data_format = "single-value")]
+struct AclGroupMembership {
+    #[topic]
+    action: soroban_sdk::Symbol,
+    #[topic]
+    user: Address,
+    #[topic]
+    group_name: String,
+    data: AclGroupMembershipEvent,
+}
+
 fn publish_acl_group_membership(
     env: &Env,
     action: soroban_sdk::Symbol,
@@ -1633,14 +2228,18 @@ fn publish_acl_group_membership(
     group_name: String,
     changed_by: Address,
 ) {
-    let topics = (action, user.clone(), group_name.clone());
-    let data = AclGroupMembershipEvent {
-        user,
-        group_name,
-        changed_by,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    AclGroupMembership {
+        action,
+        user: user.clone(),
+        group_name: group_name.clone(),
+        data: AclGroupMembershipEvent {
+            user,
+            group_name,
+            changed_by,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
 }
 
 // ── Prescription State Events ─────────────────────────────────────────────
@@ -1689,6 +2288,17 @@ pub struct PrescriptionUpdatedEvent {
     pub timestamp: u64,
 }
 
+#[contractevent(topics = ["RX_CRT"], data_format = "single-value")]
+struct PrescriptionCreated {
+    #[topic]
+    prescription_id: u64,
+    #[topic]
+    patient: Address,
+    #[topic]
+    provider: Address,
+    data: PrescriptionCreatedEvent,
+}
+
 /// Publishes an event when a prescription is created.
 pub fn publish_prescription_created(
     env: &Env,
@@ -1699,22 +2309,30 @@ pub fn publish_prescription_created(
     expires_at: u64,
     exam_record_id: Option<u64>,
 ) {
-    let topics = (
-        symbol_short!("RX_CRT"),
+    PrescriptionCreated {
         prescription_id,
-        patient.clone(),
-        provider.clone(),
-    );
-    let data = PrescriptionCreatedEvent {
-        prescription_id,
-        patient,
-        provider,
-        issued_at,
-        expires_at,
-        exam_record_id: exam_record_id.unwrap_or(0),
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+        patient: patient.clone(),
+        provider: provider.clone(),
+        data: PrescriptionCreatedEvent {
+            prescription_id,
+            patient,
+            provider,
+            issued_at,
+            expires_at,
+            exam_record_id: exam_record_id.unwrap_or(0),
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["RX_TRN"], data_format = "single-value")]
+struct PrescriptionStateTransition {
+    #[topic]
+    prescription_id: u64,
+    #[topic]
+    actor: Address,
+    data: PrescriptionStateTransitionEvent,
 }
 
 /// Publishes an event when a prescription state transition occurs.
@@ -1725,15 +2343,29 @@ pub fn publish_prescription_state_transition(
     to_state: retinax_common::state_machine::LifecycleState,
     actor: Address,
 ) {
-    let topics = (symbol_short!("RX_TRN"), prescription_id, actor.clone());
-    let data = PrescriptionStateTransitionEvent {
+    PrescriptionStateTransition {
         prescription_id,
-        from_state,
-        to_state,
-        actor,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+        actor: actor.clone(),
+        data: PrescriptionStateTransitionEvent {
+            prescription_id,
+            from_state,
+            to_state,
+            actor,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["RX_VRF"], data_format = "single-value")]
+struct PrescriptionVerified {
+    #[topic]
+    prescription_id: u64,
+    #[topic]
+    patient: Address,
+    #[topic]
+    verifier: Address,
+    data: PrescriptionVerifiedEvent,
 }
 
 /// Publishes an event when a prescription is verified.
@@ -1743,19 +2375,27 @@ pub fn publish_prescription_verified(
     patient: Address,
     verifier: Address,
 ) {
-    let topics = (
-        symbol_short!("RX_VRF"),
+    PrescriptionVerified {
         prescription_id,
-        patient.clone(),
-        verifier.clone(),
-    );
-    let data = PrescriptionVerifiedEvent {
-        prescription_id,
-        patient,
-        verifier,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+        patient: patient.clone(),
+        verifier: verifier.clone(),
+        data: PrescriptionVerifiedEvent {
+            prescription_id,
+            patient,
+            verifier,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["RX_UPD"], data_format = "single-value")]
+struct PrescriptionUpdated {
+    #[topic]
+    prescription_id: u64,
+    #[topic]
+    provider: Address,
+    data: PrescriptionUpdatedEvent,
 }
 
 /// Publishes an event when a prescription is updated.
@@ -1765,14 +2405,24 @@ pub fn publish_prescription_updated(
     provider: Address,
     version: u64,
 ) {
-    let topics = (symbol_short!("RX_UPD"), prescription_id, provider.clone());
-    let data = PrescriptionUpdatedEvent {
+    PrescriptionUpdated {
         prescription_id,
-        provider,
-        version,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+        provider: provider.clone(),
+        data: PrescriptionUpdatedEvent {
+            prescription_id,
+            provider,
+            version,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["RET_SET"], data_format = "single-value")]
+struct RetentionPeriodSet {
+    #[topic]
+    admin: Address,
+    data: RetentionPeriodSetEvent,
 }
 
 /// Publishes an event when retention period is configured for a data class.
@@ -1782,24 +2432,35 @@ pub fn publish_retention_period_set(
     record_type: RecordType,
     retention_seconds: u64,
 ) {
-    let topics = (symbol_short!("RET_SET"), admin.clone());
-    let data = RetentionPeriodSetEvent {
-        admin,
-        record_type,
-        retention_seconds,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    RetentionPeriodSet {
+        admin: admin.clone(),
+        data: RetentionPeriodSetEvent {
+            admin,
+            record_type,
+            retention_seconds,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["REC_PURG"], data_format = "single-value")]
+struct RecordPurged {
+    #[topic]
+    record_id: u64,
+    data: RecordPurgedEvent,
 }
 
 /// Publishes an event when an expired record is purged from storage.
 pub fn publish_record_purged(env: &Env, record_id: u64) {
-    let topics = (symbol_short!("REC_PURG"), record_id);
-    let data = RecordPurgedEvent {
+    RecordPurged {
         record_id,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+        data: RecordPurgedEvent {
+            record_id,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
 }
 
 /// Event published when guardian access is granted.
@@ -1830,6 +2491,15 @@ pub struct GuardianControlTransferredEvent {
     pub timestamp: u64,
 }
 
+#[contractevent(topics = ["GRD_GRT"], data_format = "single-value")]
+struct GuardianAccessGranted {
+    #[topic]
+    dependent: Address,
+    #[topic]
+    guardian: Address,
+    data: GuardianAccessGrantedEvent,
+}
+
 /// Publishes an event when guardian access is granted.
 pub fn publish_guardian_access_granted(
     env: &Env,
@@ -1838,42 +2508,58 @@ pub fn publish_guardian_access_granted(
     scope: crate::access_grants::GuardianScope,
     expires_at: Option<u64>,
 ) {
-    let topics = (symbol_short!("GRD_GRT"), dependent.clone(), guardian.clone());
-    let data = GuardianAccessGrantedEvent {
-        dependent,
-        guardian,
-        scope,
-        expires_at,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    GuardianAccessGranted {
+        dependent: dependent.clone(),
+        guardian: guardian.clone(),
+        data: GuardianAccessGrantedEvent {
+            dependent,
+            guardian,
+            scope,
+            expires_at,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["GRD_REV"], data_format = "single-value")]
+struct GuardianAccessRevoked {
+    #[topic]
+    dependent: Address,
+    #[topic]
+    guardian: Address,
+    data: GuardianAccessRevokedEvent,
 }
 
 /// Publishes an event when guardian access is revoked.
-pub fn publish_guardian_access_revoked(
-    env: &Env,
+pub fn publish_guardian_access_revoked(env: &Env, dependent: Address, guardian: Address) {
+    GuardianAccessRevoked {
+        dependent: dependent.clone(),
+        guardian: guardian.clone(),
+        data: GuardianAccessRevokedEvent {
+            dependent,
+            guardian,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
+}
+
+#[contractevent(topics = ["GRD_TRNS"], data_format = "single-value")]
+struct GuardianControlTransferred {
+    #[topic]
     dependent: Address,
-    guardian: Address,
-) {
-    let topics = (symbol_short!("GRD_REV"), dependent.clone(), guardian.clone());
-    let data = GuardianAccessRevokedEvent {
-        dependent,
-        guardian,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+    data: GuardianControlTransferredEvent,
 }
 
 /// Publishes an event when control is transferred from guardians.
-pub fn publish_guardian_control_transferred(
-    env: &Env,
-    dependent: Address,
-) {
-    let topics = (symbol_short!("GRD_TRNS"), dependent.clone());
-    let data = GuardianControlTransferredEvent {
-        dependent,
-        timestamp: env.ledger().timestamp(),
-    };
-    env.events().publish(topics, data);
+pub fn publish_guardian_control_transferred(env: &Env, dependent: Address) {
+    GuardianControlTransferred {
+        dependent: dependent.clone(),
+        data: GuardianControlTransferredEvent {
+            dependent,
+            timestamp: env.ledger().timestamp(),
+        },
+    }
+    .publish(env);
 }
-

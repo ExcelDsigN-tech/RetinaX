@@ -74,5 +74,13 @@ Fired when a patient rescinds a previous delegation.
   }
   ```
 
+## Event declarations (`#[contractevent]`)
+
+`vision_records` and `staking` declare every event with `#[contractevent]` instead of the deprecated
+`env.events().publish` ([#648](https://github.com/RetinaX-Org/RetinaX/issues/648)). Topics and data are
+unchanged on the ledger: each event keeps its `Symbol` prefix and the same topic order, and the data
+is the same payload struct (`data_format = "single-value"`), so existing indexers need no changes.
+The events now also appear in the contract spec, which lets tools decode them by name.
+
 ## Indexing Strategy
 Indexers should specifically listen for the smart contract's `contract_id` on the ledger, parsing occurrences of `ContractEvent` elements matching these exact predefined topics. Parsing the `data` portion requires decoding the `Val` objects to represent the structured maps natively represented by Soroban structures.

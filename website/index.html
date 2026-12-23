@@ -77,6 +77,7 @@
           </select>
         </div>
         <button class="btn btn-secondary theme-toggle" id="theme-toggle" type="button" aria-pressed="false" aria-label="Switch to dark mode" data-i18n-aria-label="nav.themeToggleToDark" data-i18n="nav.themeDark">🌙 Dark mode</button>
+        <button class="btn btn-secondary theme-toggle" id="low-vision-toggle" type="button" aria-pressed="false" data-i18n="nav.lowVision">Low vision</button>
         <div class="network-pill" role="status" aria-label="Network status: Stellar Testnet" data-i18n-aria-label="nav.networkStatus">
           <span class="status-dot" aria-hidden="true"></span>
           <span id="network-pill-label" data-i18n="nav.network">Stellar Testnet</span>
@@ -516,6 +517,11 @@ get_role(user: G...)</pre>
               <p class="records-panel__desc" data-i18n="demo.auditDesc">Sample entries in the audit contract's format.</p>
               <audit-log-table id="demo-audit-log"></audit-log-table>
             </div>
+            <div>
+              <h3>Consent Timeline</h3>
+              <p class="records-panel__desc">Grants, revocations and reads over time. Pick a date to see who could see the records.</p>
+              <consent-timeline id="demo-consent-timeline"></consent-timeline>
+            </div>
           </div>
         </div>
       </div>
@@ -611,6 +617,7 @@ get_role(user: G...)</pre>
           <h3 class="dashboard-card__title">Prescriptions</h3>
           <div class="prescription-list-mount"
                id="dashboard-prescriptions"
+               data-contract-id="CVISIONREC77RETINAXOPHTHALMOLOGYEHRRECORDDATA000004"
                data-title="Active Prescriptions"
                data-page-size="3"
                data-prescriptions='[
@@ -817,6 +824,7 @@ get_role(user: G...)</pre>
   <script src="components/contract-address-display.js"></script>
   <script src="components/empty-state.js"></script>
   <script src="components/patient-card.js"></script>
+  <script src="components/qr-code.js"></script>
   <script src="components/prescription-list.js"></script>
   <script src="components/audit-log-table.js"></script>
   <script src="components/insurance-claims.js"></script>

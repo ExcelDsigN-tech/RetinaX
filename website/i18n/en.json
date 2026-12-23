@@ -29,6 +29,7 @@
     "languageSelector": "Select language",
     "themeDark": "🌙 Dark mode",
     "themeLight": "☀️ Light mode",
+    "lowVision": "Low vision",
     "themeToggleToDark": "Switch to dark mode",
     "themeToggleToLight": "Switch to light mode",
     "networkStatus": "Network status: Stellar Testnet",

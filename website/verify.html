@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>Verify a Prescription | RetinaX</title>
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .verify { max-width: 40rem; margin: 0 auto; padding: 3rem 1.5rem; }
+    .verify h1 { font-family: var(--font-serif); margin-bottom: 1rem; }
+    .verify dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 1rem; margin: 1.5rem 0; }
+    .verify dt { font-weight: 600; }
+    .verify dd { font-family: var(--font-mono); overflow-wrap: anywhere; }
+    .verify ol { margin: 0 0 1.5rem 1.25rem; }
+    .verify__error { color: var(--status-rose); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <main id="main-content" class="verify">
+    <h1>Verify a prescription</h1>
+    <!-- #640: the QR code carries only a record reference and a contract ID. This page
+         never reads or shows clinical values; those need an on-chain access grant. -->
+    <div id="verify-valid" hidden>
+      <p>This code points to a RetinaX prescription record. It does not contain any health data.</p>
+      <dl>
+        <dt>Record reference</dt><dd id="verify-ref"></dd>
+        <dt>Contract</dt><dd id="verify-contract"></dd>
+      </dl>
+      <h2>To read the prescription</h2>
+      <ol>
+        <li>Ask the patient to grant your practice access to this record in RetinaX.</li>
+        <li>Connect the wallet that holds the grant.</li>
+        <li>Read the record from the contract above. Without a valid grant the contract refuses the read.</li>
+      </ol>
+    </div>
+    <p id="verify-invalid" class="verify__error" role="alert" hidden>This code is not a valid RetinaX prescription reference.</p>
+    <p><a href="index.html">Back to RetinaX</a></p>
+  </main>
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem('retinax-low-vision') === 'on') document.documentElement.dataset.vision = 'low';
+        var theme = localStorage.getItem('retinax-theme');
+        if (theme === 'dark' || theme === 'light') document.documentElement.dataset.theme = theme;
+      } catch (_) {}
+      var params = new URLSearchParams(location.search);
+      var ref = params.get('ref') || '';
+      var contract = params.get('contract') || '';
+      var valid = /^\d{1,20}$/.test(ref) && /^C[A-Z0-9]{1,63}$/.test(contract);
+      document.getElementById(valid ? 'verify-valid' : 'verify-invalid').hidden = false;
+      if (valid) {
+        document.getElementById('verify-ref').textContent = ref;
+        document.getElementById('verify-contract').textContent = contract;
+      }
+    })();
+  </script>
+</body>
+</html>

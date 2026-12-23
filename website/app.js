@@ -49,6 +49,7 @@ if (typeof document !== 'undefined') {
     initRecordsDemo();
     initActivityDemo();
     initThemeToggle();
+    initLowVisionToggle();
     initDashboard();
     const year = document.getElementById('copyright-year');
     if (year) year.textContent = String(new Date().getFullYear());
@@ -139,6 +140,56 @@ function initThemeToggle() {
   document.addEventListener('retinax:languagechange', () => {
     setTheme(root.dataset.theme === 'dark' ? 'dark' : 'light');
   });
+}
+
+/* ==========================================================================
+   Low-vision mode (#638)
+   ========================================================================== */
+const LOW_VISION_STORAGE_KEY = 'retinax-low-vision';
+
+function readStoredLowVision() {
+  try {
+    const value = window.localStorage && window.localStorage.getItem(LOW_VISION_STORAGE_KEY);
+    return value === 'on' || value === 'off' ? value : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function writeStoredLowVision(value) {
+  try {
+    if (window.localStorage) window.localStorage.setItem(LOW_VISION_STORAGE_KEY, value);
+  } catch (_) {
+    // Applies to this page view only when storage is unavailable.
+  }
+}
+
+// A stored choice wins; otherwise the mode follows prefers-contrast: more.
+function initLowVisionToggle() {
+  const toggle = document.getElementById('low-vision-toggle');
+  const root = document.documentElement;
+  const media = window.matchMedia ? window.matchMedia('(prefers-contrast: more)') : null;
+  const setLowVision = (on) => {
+    if (on) root.dataset.vision = 'low';
+    else delete root.dataset.vision;
+    if (toggle) toggle.setAttribute('aria-pressed', String(on));
+  };
+
+  const stored = readStoredLowVision();
+  setLowVision(stored ? stored === 'on' : Boolean(media && media.matches));
+
+  if (media && media.addEventListener) {
+    media.addEventListener('change', (event) => {
+      if (!readStoredLowVision()) setLowVision(event.matches);
+    });
+  }
+
+  if (toggle)
+    toggle.addEventListener('click', () => {
+      const on = root.dataset.vision !== 'low';
+      setLowVision(on);
+      writeStoredLowVision(on ? 'on' : 'off');
+    });
 }
 
 /* ==========================================================================
@@ -2461,6 +2512,9 @@ if (typeof module !== 'undefined' && module.exports) {
     initThemeToggle,
     readStoredTheme,
     writeStoredTheme,
+    initLowVisionToggle,
+    readStoredLowVision,
+    writeStoredLowVision,
   });
   sharedRoot.root = root;
 
@@ -2516,7 +2570,10 @@ function demoT(key, fallback, vars) {
 function initRecordsDemo() {
   const mount = document.getElementById('demo-prescriptions');
   if (mount && typeof window.PrescriptionList === 'function') {
-    new window.PrescriptionList(mount, { prescriptions: DEMO_PRESCRIPTIONS });
+    new window.PrescriptionList(mount, {
+      prescriptions: DEMO_PRESCRIPTIONS,
+      contractId: DEFAULT_CONTRACT_REGISTRY.vision_records,
+    });
   }
 
   // The switches only change this sample; nothing is sent to a contract.
@@ -2539,7 +2596,7 @@ function demoAuditEntries(now) {
   const day = 86400;
   return [
     {
-      sequence: 6,
+      sequence: 7,
       timestamp: now - 600,
       actor: 'GDEMO7PATIENT',
       action: 'grant_access',
@@ -2547,7 +2604,7 @@ function demoAuditEntries(now) {
       result: 'ok',
     },
     {
-      sequence: 5,
+      sequence: 6,
       timestamp: now - 3600,
       actor: 'GDEMO4CLINIC',
       action: 'add_record',
@@ -2555,7 +2612,7 @@ function demoAuditEntries(now) {
       result: 'ok',
     },
     {
-      sequence: 4,
+      sequence: 5,
       timestamp: now - day,
       actor: 'GDEMO4CLINIC',
       action: 'get_record',
@@ -2563,7 +2620,7 @@ function demoAuditEntries(now) {
       result: 'ok',
     },
     {
-      sequence: 3,
+      sequence: 4,
       timestamp: now - 2 * day,
       actor: 'GDEMO9UNKNOWN',
       action: 'get_record',
@@ -2571,10 +2628,18 @@ function demoAuditEntries(now) {
       result: 'denied',
     },
     {
-      sequence: 2,
+      sequence: 3,
       timestamp: now - 3 * day,
       actor: 'GDEMO7PATIENT',
       action: 'revoke_access',
+      target: 'GDEMO2LAB',
+      result: 'ok',
+    },
+    {
+      sequence: 2,
+      timestamp: now - 5 * day,
+      actor: 'GDEMO7PATIENT',
+      action: 'grant_access',
       target: 'GDEMO2LAB',
       result: 'ok',
     },
@@ -2592,6 +2657,8 @@ function demoAuditEntries(now) {
 function initActivityDemo() {
   const audit = document.getElementById('demo-audit-log');
   if (audit) audit.entries = demoAuditEntries(Math.floor(Date.now() / 1000));
+  const timeline = document.getElementById('demo-consent-timeline');
+  if (timeline) timeline.entries = demoAuditEntries(Math.floor(Date.now() / 1000));
 
   const history = document.getElementById('demo-transaction-history');
   const empty = document.getElementById('demo-activity-empty');

@@ -58,6 +58,34 @@
 
   const DEFAULT_PAGE_SIZE = 5;
   const DEFAULT_TITLE = 'Prescriptions';
+  const DEFAULT_VERIFY_URL = 'verify.html';
+  const QR =
+    typeof self !== 'undefined' && self.QrCode
+      ? self.QrCode
+      : typeof module === 'object' && module.exports
+        ? require('./qr-code.js')
+        : null;
+
+  /**
+   * Link encoded in the card's QR code (#640). It carries only the record reference and
+   * the contract ID, never clinical values. Both are checked against strict patterns, so
+   * nothing else can end up in the code. Returns null when either is missing or invalid.
+   */
+  function verificationLink(ref, contractId, verifyUrl) {
+    const refText = String(ref === undefined || ref === null ? '' : ref);
+    const contract = String(contractId || '');
+    if (!/^\d{1,20}$/.test(refText) || !/^C[A-Z0-9]{1,63}$/.test(contract)) return null;
+    const base = verifyUrl || DEFAULT_VERIFY_URL;
+    const query = new URLSearchParams({ ref: refText, contract }).toString();
+    const href = typeof location !== 'undefined' && location.href ? location.href : null;
+    if (href) {
+      const url = new URL(base, href);
+      url.search = query;
+      url.hash = '';
+      return url.toString();
+    }
+    return `${base}?${query}`;
+  }
 
   /**
    * Translate through window.RetinaXI18n when the loader is present; otherwise use the
@@ -208,14 +236,27 @@
    * @param {number} fallbackId  Position used when the contract id is missing
    * @returns {string}
    */
-  function buildItemHTML(rx, fallbackId) {
+  function buildCardHTML(id, cfg) {
+    const link = QR ? verificationLink(id, cfg.contractId, cfg.verifyUrl) : null;
+    if (!link) return '';
+    return `
+        <footer class="prescription-list__card">
+          <figure class="prescription-list__qr">
+            ${QR.toSvg(link, tr('components.rx.qrLabel', 'QR code to verify prescription {id}', { id }))}
+            <figcaption>${trh('components.rx.qrCaption', 'Scan to verify. The optician still needs an access grant to read the values.')}</figcaption>
+          </figure>
+          <button type="button" class="prescription-list__print" data-print-rx="${escHtml(id)}">${trh('components.rx.print', 'Print card')}</button>
+        </footer>`;
+  }
+
+  function buildItemHTML(rx, fallbackId, cfg) {
     const lens = normalizeLensType(rx.lens_type !== undefined ? rx.lens_type : rx.lensType);
     const id = rx.id !== undefined && rx.id !== null ? rx.id : fallbackId;
     const rightEye = rx.right_eye || rx.rightEye || {};
     const leftEye = rx.left_eye || rx.leftEye || {};
 
     return `
-      <article class="prescription-list__item" aria-label="${trh('components.rx.itemLabel', 'Prescription {id}', { id })}">
+      <article class="prescription-list__item" data-rx-id="${escHtml(id)}" aria-label="${trh('components.rx.itemLabel', 'Prescription {id}', { id })}">
         <header class="prescription-list__item-header">
           <span class="prescription-list__rx-id">${trh('components.rx.rxId', 'Rx #{id}', { id })}</span>
           <span class="prescription-list__lens ${lens.cls}">${escHtml(lens.label)}</span>
@@ -238,7 +279,7 @@
               ${buildEyeRow('OS', trh('components.rx.leftEye', 'Left Eye'), leftEye)}
             </tbody>
           </table>
-        </div>
+        </div>${buildCardHTML(id, cfg || {})}
       </article>
     `;
   }
@@ -312,7 +353,7 @@
    * @returns {string}
    */
   function buildHTML(state) {
-    const { title, rows, page, pageCount, loading, error, total } = state;
+    const { title, rows, page, pageCount, loading, error, total, card } = state;
     const showCount = !loading && !error && total > 0;
     const count = showCount
       ? `<span class="prescription-list__count">${
@@ -330,7 +371,7 @@
     } else if (total === 0) {
       body = `<div class="prescription-list__empty">${trh('components.rx.empty', 'No prescriptions recorded.')}</div>`;
     } else {
-      body = rows.map((rx, index) => buildItemHTML(rx, index + 1)).join('');
+      body = rows.map((rx, index) => buildItemHTML(rx, index + 1, card)).join('');
       body += buildPaginationHTML(page, pageCount, total);
     }
 
@@ -414,6 +455,8 @@
       prescriptions,
       fetchPrescriptions:
         typeof opts.fetchPrescriptions === 'function' ? opts.fetchPrescriptions : null,
+      contractId: fromData('contractId', ''),
+      verifyUrl: fromData('verifyUrl', DEFAULT_VERIFY_URL),
     };
   };
 
@@ -435,6 +478,11 @@
     root.addEventListener('click', (event) => {
       const target = event.target;
       if (!target || typeof target.closest !== 'function') return;
+      const print = target.closest('[data-print-rx]');
+      if (print) {
+        this.printCard(print.getAttribute('data-print-rx'));
+        return;
+      }
       const button = target.closest('[data-page-action]');
       if (!button || button.disabled) return;
 
@@ -497,7 +545,31 @@
       loading: this._loading,
       error: this._error,
       total: this._all.length,
+      card: { contractId: this._cfg.contractId, verifyUrl: this._cfg.verifyUrl },
     });
+  };
+
+  /**
+   * Print one prescription as a card. Print styles hide everything but the marked card.
+   * @param {string|number} id
+   */
+  PrescriptionList.prototype.printCard = function (id) {
+    if (!this._root || typeof window === 'undefined' || typeof window.print !== 'function') return;
+    const items = this._root.querySelectorAll('.prescription-list__item');
+    const card = Array.prototype.find.call(
+      items,
+      (el) => el.getAttribute('data-rx-id') === String(id)
+    );
+    if (!card) return;
+    const html = document.documentElement;
+    card.classList.add('is-printing');
+    html.classList.add('rx-printing');
+    try {
+      window.print();
+    } finally {
+      card.classList.remove('is-printing');
+      html.classList.remove('rx-printing');
+    }
   };
 
   /**
@@ -630,6 +702,8 @@
     this._all = [];
     this._mount = null;
   };
+
+  PrescriptionList.verificationLink = verificationLink;
 
   return PrescriptionList;
 });
